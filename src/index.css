@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --forest-primary: #2C1810;
+    --sage-secondary: #C4B08C;
+    --warm-ivory: #F4EDE4;
+    --muted-gold: #C4983A;
+    --charcoal-text: #1E1410;
+    --burgundy-accent: #6B2D3E;
+  }
+
+  body {
+    background-color: #F4EDE4;
+    color: #1E1410;
+    font-family: 'Lora', Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    letter-spacing: -0.02em;
+  }
+
+  /* Dark Academia: subtle warm tint to all headings */
+  h1, h2, h3, h4, h5, h6 {
+    color: #1E1410;
+  }
+}
+
+@layer components {
+  /* Book Card — leather spine illusion */
+  .book-card-shadow {
+    box-shadow:
+      0 4px 6px -1px rgba(44, 24, 16, 0.12),
+      0 2px 4px -2px rgba(44, 24, 16, 0.08),
+      inset 4px 0 8px -3px rgba(44, 24, 16, 0.22);
+  }
+
+  .book-card-shadow:hover {
+    box-shadow:
+      0 20px 25px -5px rgba(44, 24, 16, 0.2),
+      0 8px 10px -6px rgba(44, 24, 16, 0.14),
+      inset 4px 0 10px -3px rgba(44, 24, 16, 0.3);
+  }
+
+  /* Aged-paper dot pattern for hero section */
+  .bg-hero-pattern {
+    background-color: #F4EDE4;
+    background-image:
+      radial-gradient(circle, rgba(196, 176, 140, 0.25) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* Glass card — frosted parchment */
+  .glass-card {
+    background: rgba(244, 237, 228, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(214, 197, 168, 0.4);
+  }
+
+  /* Ornamental divider */
+  .ornament-divider::after {
+    content: '◆';
+    display: block;
+    text-align: center;
+    color: #C4983A;
+    font-size: 10px;
+    letter-spacing: 1em;
+    margin-top: 1rem;
+    opacity: 0.6;
+  }
+}
+
+/* Warm-toned scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #EAE0D2;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C4B08C;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2C1810;
+}
+
+/* Selection highlight */
+::selection {
+  background-color: #2C1810;
+  color: #F4EDE4;
+}
