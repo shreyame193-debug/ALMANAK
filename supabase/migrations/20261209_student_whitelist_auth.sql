@@ -50,6 +50,7 @@ BEGIN
   v_email := LOWER(BTRIM(COALESCE(
     row_json->>'email',
     row_json->>'email_id',
+    row_json->>'email_address',
     row_json->>'student_email',
     row_json->>'college_email',
     row_json->>'mail_id',
@@ -58,6 +59,18 @@ BEGIN
     row_json->>'EMAIL',
     ''
   )));
+
+  -- Fallback: inspect any non-parent email-like column from Excel import
+  IF v_email = '' THEN
+    SELECT COALESCE(LOWER(BTRIM(kv.val)), '')
+    INTO v_email
+    FROM jsonb_each_text(row_json) AS kv(k, val)
+    WHERE LOWER(kv.k) ~ '(e_?mail|mail_?id)'
+      AND LOWER(kv.k) !~ '(parent|father|mother|guardian)'
+      AND BTRIM(kv.val) ~* '^[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}$'
+    LIMIT 1;
+    v_email := COALESCE(v_email, '');
+  END IF;
 
   v_has_valid_email := v_email <> '' AND v_email ~* '^[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}$';
 
@@ -230,7 +243,7 @@ BEGIN
     AND COALESCE(s.is_account_active, true) = true
     AND s.auth_user_id IS NULL;
 
-  IF v_eligible_count = 1 THEN
+  IF v_eligible_count >= 1 THEN
     RETURN '{}'::jsonb;
   END IF;
 

@@ -17,6 +17,18 @@ const GENERIC_AUTH_ERROR =
 const GENERIC_ADMIN_ERROR =
   'Access denied. Only authorized administrators may access the Admin Portal.';
 
+function logAuthDiagnostic(
+  action: string,
+  err: { message?: string; code?: string; status?: number } | null | undefined
+): void {
+  if (!import.meta.env.DEV || !err) return;
+  console.error(`[ALMANAK Auth Diagnostic] ${action}`, {
+    status: err.status ?? null,
+    code: err.code ?? null,
+    message: err.message ?? 'Unknown error',
+  });
+}
+
 const GENERIC_SIGNUP_ERROR =
   'Unable to create an account with this email address. Please ensure you use your active registered campus email, or contact the library administrator.';
 
@@ -105,11 +117,26 @@ export const authService = {
       });
 
       if (error) {
+        logAuthDiagnostic('signUpStudent', error as any);
+        const errStatus = (error as any).status;
+        const errCode = (error as any).code;
+        if (errStatus === 429 || errCode === 'over_email_send_rate_limit') {
+          return {
+            ok: false,
+            message:
+              'Too many verification emails sent right now (email rate limit exceeded). Configure Custom SMTP in Supabase or try again shortly.',
+          };
+        }
         return { ok: false, message: GENERIC_SIGNUP_ERROR };
       }
 
       // Supabase returns empty identities if user already exists (anti-enumeration)
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        logAuthDiagnostic('signUpStudent:duplicate_or_masked', {
+          status: 400,
+          code: 'user_already_exists_or_masked',
+          message: 'Signup returned empty identities array.',
+        });
         return { ok: false, message: GENERIC_SIGNUP_ERROR };
       }
 
@@ -146,10 +173,16 @@ export const authService = {
     try {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
       if (error || !data.user) {
+        logAuthDiagnostic('signInStudent', error as any);
         return { ok: false, message: GENERIC_AUTH_ERROR };
       }
 
       if (!data.user.email_confirmed_at) {
+        logAuthDiagnostic('signInStudent:unconfirmed_email', {
+          status: 403,
+          code: 'email_not_confirmed',
+          message: 'User email_confirmed_at is null.',
+        });
         await client.auth.signOut();
         return {
           ok: false,
@@ -163,6 +196,10 @@ export const authService = {
       );
 
       if (rpcError || !profile) {
+        logAuthDiagnostic(
+          'signInStudent:rpc_get_my_authorized_student_profile',
+          rpcError || { status: 403, code: 'ineligible_or_missing', message: 'Profile RPC returned null.' }
+        );
         await client.auth.signOut();
         return { ok: false, message: GENERIC_AUTH_ERROR };
       }
@@ -194,10 +231,16 @@ export const authService = {
     try {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
       if (error || !data.user) {
+        logAuthDiagnostic('signInAdmin', error as any);
         return { ok: false, message: GENERIC_ADMIN_ERROR };
       }
 
       if (!data.user.email_confirmed_at) {
+        logAuthDiagnostic('signInAdmin:unconfirmed_email', {
+          status: 403,
+          code: 'email_not_confirmed',
+          message: 'Admin email_confirmed_at is null.',
+        });
         await client.auth.signOut();
         return {
           ok: false,
@@ -208,6 +251,10 @@ export const authService = {
 
       const { data: adminProfile, error: adminErr } = await client.rpc('get_my_admin_profile');
       if (adminErr || !adminProfile) {
+        logAuthDiagnostic(
+          'signInAdmin:rpc_get_my_admin_profile',
+          adminErr || { status: 403, code: 'not_in_app_admins', message: 'Admin RPC returned null.' }
+        );
         await client.auth.signOut();
         return { ok: false, message: GENERIC_ADMIN_ERROR };
       }
