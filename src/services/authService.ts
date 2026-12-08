@@ -1,8 +1,21 @@
 import { getSupabaseClient } from '@/services/supabaseService';
 import { DbStudentAdminRecord, UserSession } from '@/types/campus';
 
+export const ALLOWED_ADMIN_EMAILS = [
+  'shreyame193@gmail.com',
+  'sourabh.bayari7002@gmail.com',
+] as const;
+
+export function isAllowedAdminEmail(rawEmail: string): boolean {
+  const email = normalizeEmail(rawEmail);
+  return (ALLOWED_ADMIN_EMAILS as readonly string[]).includes(email);
+}
+
 const GENERIC_AUTH_ERROR =
   'Invalid credentials or ineligible email address. Only verified, active campus members may access ALMANAK.';
+
+const GENERIC_ADMIN_ERROR =
+  'Access denied. Only authorized administrators may access the Admin Portal.';
 
 const GENERIC_SIGNUP_ERROR =
   'Unable to create an account with this email address. Please ensure you use your active registered campus email, or contact the library administrator.';
@@ -73,8 +86,8 @@ export const authService = {
 
     const email = normalizeEmail(rawEmail);
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return { ok: false, message: 'Please enter a valid email address.' };
+    if (!emailRegex.test(email) || isAllowedAdminEmail(email)) {
+      return { ok: false, message: GENERIC_SIGNUP_ERROR };
     }
 
     const strengthError = validatePasswordStrength(password);
@@ -174,39 +187,95 @@ export const authService = {
       return { ok: false, message: 'Please enter administrator email and password.' };
     }
 
+    if (!isAllowedAdminEmail(email)) {
+      return { ok: false, message: GENERIC_ADMIN_ERROR };
+    }
+
     try {
       const { data, error } = await client.auth.signInWithPassword({ email, password });
       if (error || !data.user) {
-        return { ok: false, message: GENERIC_AUTH_ERROR };
+        return { ok: false, message: GENERIC_ADMIN_ERROR };
       }
 
       if (!data.user.email_confirmed_at) {
         await client.auth.signOut();
         return {
           ok: false,
-          message: 'Administrator email is not verified yet.',
+          needsEmailVerification: true,
+          message: 'Administrator email is not verified yet. Please check your inbox.',
         };
       }
 
       const { data: adminProfile, error: adminErr } = await client.rpc('get_my_admin_profile');
       if (adminErr || !adminProfile) {
         await client.auth.signOut();
-        return { ok: false, message: GENERIC_AUTH_ERROR };
+        return { ok: false, message: GENERIC_ADMIN_ERROR };
       }
 
       const ap = adminProfile as Record<string, any>;
+      const verifiedEmail = normalizeEmail(String(ap.email || email));
+      if (!isAllowedAdminEmail(verifiedEmail)) {
+        await client.auth.signOut();
+        return { ok: false, message: GENERIC_ADMIN_ERROR };
+      }
+
       return {
         ok: true,
         data: {
           authUserId: String(ap.auth_user_id || data.user.id),
-          name: String(ap.full_name || 'Campus Librarian'),
-          email: normalizeEmail(String(ap.email || email)),
+          name: String(ap.full_name || 'Campus Admin'),
+          email: verifiedEmail,
           role: 'admin',
           verified: true,
         },
       };
     } catch {
-      return { ok: false, message: GENERIC_AUTH_ERROR };
+      return { ok: false, message: GENERIC_ADMIN_ERROR };
+    }
+  },
+
+  async activateAdminAccount(rawEmail: string, password: string): Promise<AuthActionResult> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { ok: false, message: 'Authentication service is not configured.' };
+    }
+
+    const email = normalizeEmail(rawEmail);
+    if (!isAllowedAdminEmail(email)) {
+      return { ok: false, message: GENERIC_ADMIN_ERROR };
+    }
+
+    const strengthError = validatePasswordStrength(password);
+    if (strengthError) {
+      return { ok: false, message: strengthError };
+    }
+
+    try {
+      const { data, error } = await client.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: window.location.origin },
+      });
+
+      if (error) {
+        return { ok: false, message: GENERIC_ADMIN_ERROR };
+      }
+
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return { ok: false, message: 'Admin account already exists. Please sign in or reset password.' };
+      }
+
+      if (data.session && !data.user?.email_confirmed_at) {
+        await client.auth.signOut();
+      }
+
+      return {
+        ok: true,
+        needsEmailVerification: true,
+        message: 'Verification email sent to your authorized admin inbox. Verify it before signing in.',
+      };
+    } catch {
+      return { ok: false, message: GENERIC_ADMIN_ERROR };
     }
   },
 
@@ -221,17 +290,23 @@ export const authService = {
         return null;
       }
 
-      // Check admin role first
-      const { data: adminProfile } = await client.rpc('get_my_admin_profile');
-      if (adminProfile) {
-        const ap = adminProfile as Record<string, any>;
-        return {
-          authUserId: String(ap.auth_user_id || session.user.id),
-          name: String(ap.full_name || 'Campus Librarian'),
-          email: normalizeEmail(String(ap.email || session.user.email || '')),
-          role: 'admin',
-          verified: true,
-        };
+      // Check admin role first (strictly restricted to authorized admin emails)
+      const sessionEmail = normalizeEmail(session.user.email || '');
+      if (isAllowedAdminEmail(sessionEmail)) {
+        const { data: adminProfile } = await client.rpc('get_my_admin_profile');
+        if (adminProfile) {
+          const ap = adminProfile as Record<string, any>;
+          const verifiedEmail = normalizeEmail(String(ap.email || sessionEmail));
+          if (isAllowedAdminEmail(verifiedEmail)) {
+            return {
+              authUserId: String(ap.auth_user_id || session.user.id),
+              name: String(ap.full_name || 'Campus Admin'),
+              email: verifiedEmail,
+              role: 'admin',
+              verified: true,
+            };
+          }
+        }
       }
 
       // Check active eligible student profile

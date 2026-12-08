@@ -1576,7 +1576,7 @@ function StudentLoginView({
 }
 
 /* =========================================================
-   3. ADMIN LOGIN VIEW (Supabase Auth + app_admins Verification)
+   3. ADMIN LOGIN VIEW (Strictly Restricted to Approved Admins)
    ========================================================= */
 function AdminLoginView({
   onLoginSuccess,
@@ -1585,22 +1585,63 @@ function AdminLoginView({
   onLoginSuccess: (user: UserSession) => void;
   onBack: () => void;
 }) {
+  const [mode, setMode] = useState<'login' | 'activate' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
+
+  const switchMode = (next: 'login' | 'activate' | 'forgot') => {
+    setMode(next);
+    setError('');
+    setInfoMsg('');
+    setPassword('');
+    setConfirmPassword('');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
-    const res = await authService.signInAdmin(email, password);
-    setLoading(false);
-    if (res.ok && res.data) {
-      onLoginSuccess(res.data);
-    } else {
-      setError(res.message || 'Invalid administrator credentials.');
+    setInfoMsg('');
+
+    if (mode === 'login') {
+      setLoading(true);
+      const res = await authService.signInAdmin(email, password);
+      setLoading(false);
+      if (res.ok && res.data) {
+        onLoginSuccess(res.data);
+      } else {
+        setError(res.message || 'Access denied.');
+      }
+      return;
+    }
+
+    if (mode === 'activate') {
+      if (password !== confirmPassword) {
+        setError('Passwords do not match.');
+        return;
+      }
+      setLoading(true);
+      const res = await authService.activateAdminAccount(email, password);
+      setLoading(false);
+      if (res.ok) {
+        setInfoMsg(res.message || 'Verification email sent.');
+        setPassword('');
+        setConfirmPassword('');
+      } else {
+        setError(res.message || 'Access denied.');
+      }
+      return;
+    }
+
+    if (mode === 'forgot') {
+      setLoading(true);
+      const res = await authService.sendPasswordReset(email);
+      setLoading(false);
+      setInfoMsg(res.message || 'If eligible, a password reset link has been sent.');
     }
   };
 
@@ -1618,11 +1659,38 @@ function AdminLoginView({
           <div className="w-12 h-12 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center shadow-md">
             <Shield className="w-6 h-6" />
           </div>
-          <h2 className="text-3xl font-extrabold">Admin Archive Login</h2>
+          <h2 className="text-3xl font-extrabold">
+            {mode === 'login' && 'Admin Archive Login'}
+            {mode === 'activate' && 'Activate Admin Access'}
+            {mode === 'forgot' && 'Admin Password Reset'}
+          </h2>
           <p className="text-xs text-[#221814]/80 font-medium">
-            Sign in with your authorized faculty or librarian Supabase credentials.
+            Restricted strictly to authorized campus administrators.
           </p>
         </div>
+
+        {(mode === 'login' || mode === 'activate') && (
+          <div className="grid grid-cols-2 gap-1.5 bg-white/60 p-1 rounded-2xl border border-[#8C6D53]/30">
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className={`py-2 rounded-xl text-xs font-bold transition-all ${
+                mode === 'login' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'opacity-75'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('activate')}
+              className={`py-2 rounded-xl text-xs font-bold transition-all ${
+                mode === 'activate' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'opacity-75'
+              }`}
+            >
+              First-Time Setup
+            </button>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
@@ -1630,16 +1698,22 @@ function AdminLoginView({
               {error}
             </div>
           )}
+          {infoMsg && (
+            <div className="p-3 rounded-xl bg-emerald-950/10 border border-emerald-900/30 text-xs text-emerald-950 font-semibold">
+              {infoMsg}
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-bold uppercase mb-1 tracking-wider">
-              Librarian Email
+              Authorized Admin Email
             </label>
             <div className="relative">
               <Mail className="absolute left-4 top-3.5 w-4 h-4 opacity-60" />
               <input
                 type="email"
                 required
-                placeholder="librarian@ksit.edu.in"
+                placeholder="admin@gmail.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
@@ -1647,30 +1721,63 @@ function AdminLoginView({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase mb-1 tracking-wider">
-              Password
-            </label>
-            <div className="relative">
-              <Key className="absolute left-4 top-3.5 w-4 h-4 opacity-60" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-11 py-3 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
-              />
+          {mode !== 'forgot' && (
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1 tracking-wider">
+                Password
+              </label>
+              <div className="relative">
+                <Key className="absolute left-4 top-3.5 w-4 h-4 opacity-60" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-11 py-3 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3.5 top-3.5 opacity-60 hover:opacity-100"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {mode === 'activate' && (
+            <div>
+              <label className="block text-xs font-bold uppercase mb-1 tracking-wider">
+                Confirm Password
+              </label>
+              <div className="relative">
+                <Key className="absolute left-4 top-3.5 w-4 h-4 opacity-60" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  placeholder="••••••••"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          {mode === 'login' && (
+            <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3.5 top-3.5 opacity-60 hover:opacity-100"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => switchMode('forgot')}
+                className="text-xs font-bold text-[#3E2723] hover:underline"
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                Forgot password?
               </button>
             </div>
-          </div>
+          )}
 
           <button
             type="submit"
@@ -1678,8 +1785,22 @@ function AdminLoginView({
             className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-60 text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl transition-all text-xs tracking-wider uppercase border border-[#8C6D53]/50 flex items-center justify-center space-x-2"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin text-[#C19A6B]" />}
-            <span>{loading ? 'Authenticating...' : 'Enter Librarian Portal'}</span>
+            <span>
+              {mode === 'login' && (loading ? 'Authenticating...' : 'Enter Admin Portal')}
+              {mode === 'activate' && (loading ? 'Activating...' : 'Send Admin Verification')}
+              {mode === 'forgot' && (loading ? 'Sending...' : 'Send Reset Link')}
+            </span>
           </button>
+
+          {mode === 'forgot' && (
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className="w-full text-xs font-bold text-[#3E2723] hover:underline"
+            >
+              ← Back to Admin Sign In
+            </button>
+          )}
         </form>
       </div>
     </div>
