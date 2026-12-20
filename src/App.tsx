@@ -526,7 +526,7 @@ export function App() {
     >
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 bg-[#2C221E] text-[#F5F2EC] border border-[#5C4033] px-5 py-3 rounded-2xl shadow-2xl text-xs font-serif tracking-wide flex items-center space-x-2">
+        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 bg-[#2C221E] text-[#F5F2EC] border border-[#5C4033] px-5 py-3.5 rounded-2xl shadow-2xl text-sm font-sans font-semibold tracking-wide flex items-center space-x-2">
           <Sparkles className="w-4 h-4 text-[#C19A6B]" />
           <span>{toastMessage}</span>
         </div>
@@ -557,8 +557,8 @@ export function App() {
                 <BookOpen className="w-5 h-5 text-[#C19A6B]" />
               </div>
               <div>
-                <h1 className="text-2xl font-serif font-extrabold tracking-wider">ALMANAK</h1>
-                <p className="text-[10px] opacity-80 font-serif tracking-[0.2em] uppercase font-bold">
+                <h1 className="text-2xl sm:text-3xl font-serif font-extrabold tracking-wider">ALMANAK</h1>
+                <p className="text-xs font-sans tracking-[0.14em] uppercase font-bold text-[#4A3B31]">
                   {currentUser.role === 'admin'
                     ? 'Librarian Archive Desk'
                     : 'Keeping Stories in Circulation.'}
@@ -587,33 +587,33 @@ export function App() {
                       <button
                         key={tab.id}
                         onClick={() => setCurrentView(tab.id as any)}
-                        className={`px-4 py-2 rounded-full text-xs font-serif font-bold transition-all flex items-center space-x-1.5 ${
+                        className={`px-4 py-2 rounded-full text-sm font-sans font-bold transition-all flex items-center space-x-1.5 ${
                           currentView === tab.id
                             ? 'bg-[#3E2723] text-[#F5F2EC] shadow-md'
-                            : 'opacity-80 hover:opacity-100 font-semibold'
+                            : 'opacity-85 hover:opacity-100 font-semibold'
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5 text-[#C19A6B]" />
+                        <Icon className="w-4 h-4 text-[#C19A6B]" />
                         <span>{tab.label}</span>
                       </button>
                     );
                   })}
                 </>
               ) : (
-                <button className="px-5 py-2 rounded-full text-xs font-serif font-bold bg-[#3E2723] text-[#F5F2EC] shadow-md flex items-center space-x-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#C19A6B]" />
+                <button className="px-5 py-2.5 rounded-full text-sm font-sans font-bold bg-[#3E2723] text-[#F5F2EC] shadow-md flex items-center space-x-2">
+                  <ShieldCheck className="w-4 h-4 text-[#C19A6B]" />
                   <span>Admin Archive & Handover Desk</span>
                 </button>
               )}
             </nav>
 
             {/* Right Actions */}
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-2.5">
               {currentUser.role === 'student' && (
                 <>
                   <button
                     onClick={() => setIsConciergeOpen(true)}
-                    className={`p-2.5 rounded-2xl transition-all border flex items-center space-x-1.5 text-xs font-serif font-bold ${
+                    className={`p-2.5 rounded-2xl transition-all border flex items-center space-x-1.5 text-sm font-sans font-bold ${
                       isDarkTheme
                         ? 'bg-white/10 text-white border-white/20 hover:bg-white/20'
                         : 'bg-amber-950/10 text-[#3E2723] border-[#8C6D53]/40 hover:bg-amber-950/20'
@@ -629,7 +629,7 @@ export function App() {
                       setPrefillBounty(null);
                       setCurrentView('share');
                     }}
-                    className="px-4 py-2.5 rounded-2xl text-xs font-serif font-bold shadow-md hover:shadow-lg transition-all flex items-center space-x-1.5 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC]"
+                    className="px-4 py-2.5 rounded-2xl text-sm font-sans font-bold shadow-md hover:shadow-lg transition-all flex items-center space-x-1.5 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC]"
                   >
                     <PlusCircle className="w-4 h-4 text-[#C19A6B]" />
                     <span className="hidden sm:inline">Share a Book</span>
@@ -653,41 +653,41 @@ export function App() {
                 >
                   <Bell className="w-4 h-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-amber-700 text-white rounded-full text-[9px] font-bold flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-amber-700 text-white rounded-full text-[11px] font-bold flex items-center justify-center">
                       {unreadCount}
                     </span>
                   )}
                 </button>
 
                 {isNotifOpen && (
-                  <div className="absolute right-0 mt-3 w-80 bg-white text-[#221814] border-2 border-[#8C6D53]/50 rounded-3xl shadow-2xl p-4 space-y-3 z-50 font-serif">
+                  <div className="absolute right-0 mt-3 w-80 bg-white text-[#1E1410] border-2 border-[#8C6D53]/50 rounded-3xl shadow-2xl p-4 space-y-3 z-50 font-sans">
                     <div className="flex items-center justify-between pb-2 border-b border-[#8C6D53]/25">
-                      <span className="text-xs font-extrabold uppercase tracking-wider">
+                      <span className="text-sm font-extrabold uppercase tracking-wider">
                         Campus Alerts
                       </span>
                       <button
                         onClick={() => setIsNotifOpen(false)}
-                        className="text-xs opacity-65 hover:opacity-100"
+                        className="text-sm font-semibold text-[#4A3B31] hover:text-[#1E1410]"
                       >
                         Close
                       </button>
                     </div>
                     <div className="space-y-2 max-h-64 overflow-y-auto">
                       {userNotifications.length === 0 ? (
-                        <p className="text-xs italic opacity-70 py-4 text-center">
+                        <p className="text-sm text-[#4A3B31] py-4 text-center">
                           All caught up on campus alerts.
                         </p>
                       ) : (
                         userNotifications.slice(0, 8).map((n) => (
                           <div
                             key={n.id}
-                            className="p-3 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/25 space-y-0.5"
+                            className="p-3 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/25 space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-extrabold">{n.title}</span>
-                              <span className="text-[10px] opacity-60 shrink-0">{n.time}</span>
+                              <span className="text-sm font-bold">{n.title}</span>
+                              <span className="text-xs text-[#4A3B31] shrink-0">{n.time}</span>
                             </div>
-                            <p className="text-[11px] opacity-85 leading-snug">{n.message}</p>
+                            <p className="text-xs sm:text-sm text-[#221814] leading-snug">{n.message}</p>
                           </div>
                         ))
                       )}
@@ -697,15 +697,15 @@ export function App() {
               </div>
 
               {/* User Profile & Logout */}
-              <div className="flex items-center space-x-2 pl-2 border-l border-current/20">
+              <div className="flex items-center space-x-2.5 pl-2.5 border-l border-current/20">
                 <div className="text-right hidden sm:block">
-                  <div className="text-xs font-serif font-bold flex items-center justify-end space-x-1">
+                  <div className="text-sm font-sans font-bold flex items-center justify-end space-x-1">
                     <span>{currentUser.name}</span>
                     {activeScholar?.verified && (
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
                     )}
                   </div>
-                  <div className="text-[10px] opacity-75 uppercase font-mono tracking-widest font-bold">
+                  <div className="text-xs text-[#4A3B31] uppercase font-mono tracking-wider font-bold">
                     {currentUser.role === 'admin'
                       ? 'Librarian'
                       : activeScholar?.studentId || currentUser.studentId || 'Scholar'}
@@ -727,9 +727,9 @@ export function App() {
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 lg:pb-8">
         {isAuthChecking && (
-          <div className="py-24 flex flex-col items-center justify-center space-y-3 font-serif text-[#3E2723]">
+          <div className="py-24 flex flex-col items-center justify-center space-y-3 font-sans text-[#3E2723]">
             <Loader2 className="w-8 h-8 animate-spin text-[#8C6D53]" />
-            <p className="text-xs font-bold uppercase tracking-widest opacity-80">
+            <p className="text-sm font-bold uppercase tracking-widest">
               Verifying Campus Session...
             </p>
           </div>
@@ -1038,7 +1038,7 @@ export function App() {
 
       {/* Mobile Bottom Navigation for Students */}
       {currentUser?.role === 'student' && (
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FAF6ED]/95 backdrop-blur-md border-t border-[#C8BCAB] px-2 py-2 flex items-center justify-around font-serif text-[#221814]">
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FAF6ED]/95 backdrop-blur-md border-t border-[#C8BCAB] px-2 py-2 flex items-center justify-around font-sans text-[#1E1410]">
           {[
             { id: 'home', label: 'Catalogue', icon: Grid },
             { id: 'explore', label: 'Explore', icon: Compass },
@@ -1051,8 +1051,8 @@ export function App() {
               <button
                 key={tab.id}
                 onClick={() => setCurrentView(tab.id as any)}
-                className={`flex flex-col items-center px-3 py-1.5 rounded-xl text-[10px] font-bold ${
-                  active ? 'bg-[#3E2723] text-[#F5F2EC]' : 'opacity-75'
+                className={`flex flex-col items-center px-3 py-1.5 rounded-xl text-xs font-bold ${
+                  active ? 'bg-[#3E2723] text-[#F5F2EC]' : 'text-[#3E2723]'
                 }`}
               >
                 <Icon className="w-4 h-4 mb-0.5" />
@@ -1065,20 +1065,20 @@ export function App() {
 
       {/* Footer */}
       <footer
-        className={`border-t py-10 mt-12 text-center text-xs opacity-90 space-y-2.5 font-serif transition-colors ${
+        className={`border-t py-10 mt-12 text-center text-sm space-y-2.5 font-sans transition-colors ${
           isDarkTheme
             ? 'bg-black/30 border-white/15'
             : 'bg-[#EFE8DC] border-[#C8BCAB]'
         }`}
       >
-        <div className="flex items-center justify-center space-x-2 font-serif text-sm font-extrabold tracking-widest">
+        <div className="flex items-center justify-center space-x-2 font-serif text-base font-extrabold tracking-widest">
           <BookOpen className="w-4 h-4 text-[#8C6D53]" />
           <span>ALMANAK CAMPUS LITERARY ARCHIVE</span>
         </div>
-        <p className="italic font-medium opacity-80">
+        <p className="italic font-medium text-[#4A3B31]">
           Every Book Deserves Another Reader. Keeping Stories in Circulation across Campus.
         </p>
-        <p className="text-[10px] opacity-70 font-mono font-bold">
+        <p className="text-xs text-[#4A3B31] font-mono font-bold">
           © 2026 ALMANAK • Physical condition audited by campus librarians
         </p>
       </footer>
@@ -1133,20 +1133,20 @@ function WelcomeView({
   liveStats: { approvedBooks: number; verifiedScholars: number; completedExchanges: number };
 }) {
   return (
-    <div className="max-w-4xl mx-auto py-12 md:py-16 text-center space-y-12 font-serif">
+    <div className="max-w-4xl mx-auto py-12 md:py-16 text-center space-y-12 font-sans">
       <div className="space-y-4">
         <div className="w-24 h-24 bg-[#3E2723] text-[#F5F2EC] rounded-3xl mx-auto flex items-center justify-center shadow-2xl border-2 border-[#8C6D53]">
           <BookOpen className="w-12 h-12 text-[#C19A6B]" />
         </div>
         <div>
-          <span className="inline-block px-4 py-1.5 bg-[#8C6D53]/20 text-[#3E2723] rounded-full text-xs font-bold uppercase tracking-[0.25em] border border-[#8C6D53]/40">
+          <span className="inline-block px-4 py-1.5 bg-[#8C6D53]/20 text-[#2C1810] rounded-full text-xs sm:text-sm font-bold uppercase tracking-[0.2em] border border-[#8C6D53]/40">
             Dark Academia Campus Library
           </span>
         </div>
-        <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight text-[#221814]">
+        <h1 className="text-5xl md:text-7xl font-serif font-extrabold tracking-tight text-[#1E1410]">
           ALMANAK
         </h1>
-        <p className="text-lg text-[#221814]/90 italic max-w-xl mx-auto leading-relaxed">
+        <p className="text-lg sm:text-xl text-[#31261E] font-editorial italic max-w-xl mx-auto leading-relaxed">
           “Keeping Stories in Circulation.” Share rare volumes, textbooks, and novels within our verified scholarly community.
         </p>
       </div>
@@ -1160,11 +1160,11 @@ function WelcomeView({
           <div className="w-14 h-14 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-md">
             <User className="w-7 h-7" />
           </div>
-          <h3 className="text-2xl font-bold text-[#221814]">Student Portal</h3>
-          <p className="text-xs text-[#221814]/80 leading-relaxed font-medium">
+          <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#1E1410]">Student Portal</h3>
+          <p className="text-sm sm:text-base text-[#31261E] leading-relaxed font-medium">
             Browse genres, post book bounties, share editions, and exchange verified volumes with classmates.
           </p>
-          <div className="text-xs font-bold text-[#3E2723] flex items-center justify-center space-x-1 pt-2">
+          <div className="text-sm font-bold text-[#2C1810] flex items-center justify-center space-x-1.5 pt-2">
             <span>Enter as Student</span>
             <ArrowRight className="w-4 h-4" />
           </div>
@@ -1177,11 +1177,11 @@ function WelcomeView({
           <div className="w-14 h-14 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-md">
             <Shield className="w-7 h-7" />
           </div>
-          <h3 className="text-2xl font-bold text-[#221814]">Admin Portal</h3>
-          <p className="text-xs text-[#221814]/80 leading-relaxed font-medium">
+          <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#1E1410]">Admin Portal</h3>
+          <p className="text-sm sm:text-base text-[#31261E] leading-relaxed font-medium">
             Audit uploaded covers, verify handover PINs at the library desk, publish campus notices, and verify scholars.
           </p>
-          <div className="text-xs font-bold text-[#3E2723] flex items-center justify-center space-x-1 pt-2">
+          <div className="text-sm font-bold text-[#2C1810] flex items-center justify-center space-x-1.5 pt-2">
             <span>Enter as Librarian</span>
             <ArrowRight className="w-4 h-4" />
           </div>
@@ -1189,7 +1189,7 @@ function WelcomeView({
       </div>
 
       {/* Live Campus Pulse */}
-      <div className="inline-flex flex-wrap items-center justify-center gap-4 px-6 py-3 rounded-full bg-[#EFE8DC]/80 border border-[#8C6D53]/35 text-xs font-bold text-[#3E2723]">
+      <div className="inline-flex flex-wrap items-center justify-center gap-4 px-6 py-3 rounded-full bg-[#EFE8DC]/80 border border-[#8C6D53]/35 text-sm font-bold text-[#2C1810]">
         <span>{liveStats.approvedBooks} Verified Volumes</span>
         <span className="opacity-40">•</span>
         <span>{liveStats.verifiedScholars} Verified Scholars</span>
@@ -1342,24 +1342,24 @@ function StudentLoginView({
   };
 
   return (
-    <div className="max-w-md mx-auto py-8 font-serif">
-      <div className="border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-7 sm:p-10 shadow-2xl space-y-6 bg-[#EFE8DC] text-[#221814]">
+    <div className="max-w-md mx-auto py-8 font-sans">
+      <div className="border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-7 sm:p-10 shadow-2xl space-y-6 bg-[#EFE8DC] text-[#1E1410]">
         <button
           onClick={onBack}
-          className="text-xs font-bold text-[#3E2723] hover:underline flex items-center space-x-1"
+          className="text-sm font-bold text-[#2C1810] hover:underline flex items-center space-x-1"
         >
           <span>← Return to Portals</span>
         </button>
 
         <div className="flex items-center justify-between gap-3">
           <div className="space-y-1">
-            <h2 className="text-3xl font-extrabold">
+            <h2 className="text-3xl font-serif font-extrabold">
               {mode === 'login' && 'Student Sign In'}
               {mode === 'register' && 'Create Account'}
               {mode === 'forgot' && 'Forgot Password'}
               {mode === 'reset' && 'Reset Password'}
             </h2>
-            <p className="text-xs text-[#221814]/80 font-medium">
+            <p className="text-sm text-[#4A3B31] font-medium">
               {mode === 'login' &&
                 'Sign in with your verified campus email and password.'}
               {mode === 'register' &&
@@ -1380,8 +1380,8 @@ function StudentLoginView({
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                mode === 'login' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'opacity-75'
+              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
+                mode === 'login' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'text-[#2C1810]'
               }`}
             >
               Sign In
@@ -1389,8 +1389,8 @@ function StudentLoginView({
             <button
               type="button"
               onClick={() => switchMode('register')}
-              className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                mode === 'register' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'opacity-75'
+              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
+                mode === 'register' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'text-[#2C1810]'
               }`}
             >
               Create Account
@@ -1399,14 +1399,14 @@ function StudentLoginView({
         )}
 
         {errorMsg && (
-          <div className="p-3.5 rounded-2xl bg-red-950/10 border border-red-900/30 text-xs text-red-950 font-semibold flex items-start space-x-2">
+          <div className="p-3.5 rounded-2xl bg-red-950/10 border border-red-900/30 text-sm text-red-950 font-semibold flex items-start space-x-2">
             <ShieldAlert className="w-4 h-4 text-red-800 shrink-0 mt-0.5" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {infoMsg && (
-          <div className="p-4 rounded-2xl bg-emerald-950/10 border border-emerald-900/30 text-xs text-emerald-950 font-semibold space-y-2">
+          <div className="p-4 rounded-2xl bg-emerald-950/10 border border-emerald-900/30 text-sm text-emerald-950 font-semibold space-y-2">
             <div className="flex items-start space-x-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-800 shrink-0 mt-0.5" />
               <span>{infoMsg}</span>
@@ -1416,7 +1416,7 @@ function StudentLoginView({
                 type="button"
                 disabled={loading}
                 onClick={handleResendVerification}
-                className="text-[11px] font-extrabold text-[#3E2723] underline hover:opacity-80"
+                className="text-xs font-extrabold text-[#2C1810] underline hover:opacity-80"
               >
                 Resend Verification Email →
               </button>
@@ -1427,11 +1427,11 @@ function StudentLoginView({
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode !== 'reset' && (
             <div>
-              <label className="block text-[11px] font-bold uppercase mb-1 tracking-wider">
+              <label className="block text-xs font-bold uppercase mb-1.5 tracking-wider text-[#2C1810]">
                 Student Email ID
               </label>
               <div className="relative">
-                <Mail className="absolute left-4 top-3 w-4 h-4 opacity-60" />
+                <Mail className="absolute left-4 top-3.5 w-4 h-4 opacity-60" />
                 <input
                   type="email"
                   required
@@ -1439,7 +1439,7 @@ function StudentLoginView({
                   placeholder="yourname@campus.edu"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-4 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-4 py-3 text-base font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
                 />
               </div>
             </div>
@@ -1447,11 +1447,11 @@ function StudentLoginView({
 
           {mode !== 'forgot' && (
             <div>
-              <label className="block text-[11px] font-bold uppercase mb-1 tracking-wider">
+              <label className="block text-xs font-bold uppercase mb-1.5 tracking-wider text-[#2C1810]">
                 {mode === 'reset' ? 'New Password' : 'Password'}
               </label>
               <div className="relative">
-                <Key className="absolute left-4 top-3 w-4 h-4 opacity-60" />
+                <Key className="absolute left-4 top-3.5 w-4 h-4 opacity-60" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
@@ -1459,12 +1459,12 @@ function StudentLoginView({
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-11 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-11 py-3 text-base font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3.5 top-3 opacity-60 hover:opacity-100"
+                  className="absolute right-3.5 top-3.5 opacity-60 hover:opacity-100"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1472,12 +1472,12 @@ function StudentLoginView({
               </div>
               {(mode === 'register' || mode === 'reset') && (
                 <p
-                  className={`text-[10px] mt-1 font-semibold ${
+                  className={`text-xs mt-1.5 font-semibold ${
                     password && passwordStrengthError
                       ? 'text-red-900'
                       : password && !passwordStrengthError
                       ? 'text-emerald-900'
-                      : 'opacity-70'
+                      : 'text-[#4A3B31]'
                   }`}
                 >
                   {password
@@ -1490,11 +1490,11 @@ function StudentLoginView({
 
           {(mode === 'register' || mode === 'reset') && (
             <div>
-              <label className="block text-[11px] font-bold uppercase mb-1 tracking-wider">
+              <label className="block text-xs font-bold uppercase mb-1.5 tracking-wider text-[#2C1810]">
                 Confirm Password
               </label>
               <div className="relative">
-                <Key className="absolute left-4 top-3 w-4 h-4 opacity-60" />
+                <Key className="absolute left-4 top-3.5 w-4 h-4 opacity-60" />
                 <input
                   type={showConfirmPassword ? 'text' : 'password'}
                   required
@@ -1502,12 +1502,12 @@ function StudentLoginView({
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-11 py-2.5 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-11 py-3 text-base font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
-                  className="absolute right-3.5 top-3 opacity-60 hover:opacity-100"
+                  className="absolute right-3.5 top-3.5 opacity-60 hover:opacity-100"
                   aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                 >
                   {showConfirmPassword ? (
@@ -1518,7 +1518,7 @@ function StudentLoginView({
                 </button>
               </div>
               {confirmPassword && password !== confirmPassword && (
-                <p className="text-[10px] text-red-900 font-semibold mt-1">
+                <p className="text-xs text-red-900 font-semibold mt-1.5">
                   Passwords do not match.
                 </p>
               )}
@@ -1530,7 +1530,7 @@ function StudentLoginView({
               <button
                 type="button"
                 onClick={() => switchMode('forgot')}
-                className="text-xs font-bold text-[#3E2723] hover:underline"
+                className="text-sm font-bold text-[#2C1810] hover:underline"
               >
                 Forgot password?
               </button>
@@ -1540,7 +1540,7 @@ function StudentLoginView({
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-60 text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl transition-all text-xs tracking-wider uppercase border border-[#8C6D53]/50 flex items-center justify-center space-x-2"
+            className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-60 text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl transition-all text-sm tracking-wider uppercase border border-[#8C6D53]/50 flex items-center justify-center space-x-2"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin text-[#C19A6B]" />}
             <span>
@@ -1558,7 +1558,7 @@ function StudentLoginView({
                 onClearRecovery();
                 switchMode('login');
               }}
-              className="w-full text-xs font-bold text-[#3E2723] hover:underline pt-1"
+              className="w-full text-sm font-bold text-[#2C1810] hover:underline pt-1"
             >
               ← Back to Sign In
             </button>
@@ -1566,7 +1566,7 @@ function StudentLoginView({
         </form>
 
         {mode === 'register' && (
-          <div className="p-3.5 rounded-2xl bg-white/70 border border-[#8C6D53]/35 text-[11px] leading-relaxed text-[#3E2723] font-medium">
+          <div className="p-3.5 rounded-2xl bg-white/70 border border-[#8C6D53]/35 text-xs sm:text-sm leading-relaxed text-[#2C1810] font-medium">
             Your name, USN, and academic details are populated automatically from the college student registry after you verify your email.
           </div>
         )}
@@ -1646,11 +1646,11 @@ function AdminLoginView({
   };
 
   return (
-    <div className="max-w-md mx-auto py-12 font-serif">
-      <div className="border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-8 md:p-10 shadow-2xl space-y-6 bg-[#EFE8DC] text-[#221814]">
+    <div className="max-w-md mx-auto py-12 font-sans">
+      <div className="border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-8 md:p-10 shadow-2xl space-y-6 bg-[#EFE8DC] text-[#1E1410]">
         <button
           onClick={onBack}
-          className="text-xs font-bold text-[#3E2723] hover:underline flex items-center space-x-1"
+          className="text-sm font-bold text-[#2C1810] hover:underline flex items-center space-x-1"
         >
           <span>← Return to Portals</span>
         </button>
@@ -1659,12 +1659,12 @@ function AdminLoginView({
           <div className="w-12 h-12 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center shadow-md">
             <Shield className="w-6 h-6" />
           </div>
-          <h2 className="text-3xl font-extrabold">
+          <h2 className="text-3xl font-serif font-extrabold">
             {mode === 'login' && 'Admin Archive Login'}
             {mode === 'activate' && 'Activate Admin Access'}
             {mode === 'forgot' && 'Admin Password Reset'}
           </h2>
-          <p className="text-xs text-[#221814]/80 font-medium">
+          <p className="text-sm text-[#4A3B31] font-medium">
             Restricted strictly to authorized campus administrators.
           </p>
         </div>
@@ -1674,8 +1674,8 @@ function AdminLoginView({
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                mode === 'login' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'opacity-75'
+              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
+                mode === 'login' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'text-[#2C1810]'
               }`}
             >
               Sign In
@@ -1683,8 +1683,8 @@ function AdminLoginView({
             <button
               type="button"
               onClick={() => switchMode('activate')}
-              className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                mode === 'activate' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'opacity-75'
+              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
+                mode === 'activate' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'text-[#2C1810]'
               }`}
             >
               First-Time Setup
@@ -1694,18 +1694,18 @@ function AdminLoginView({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="p-3 rounded-xl bg-red-950/15 border border-red-900/30 text-xs text-red-900 font-bold">
+            <div className="p-3.5 rounded-xl bg-red-950/15 border border-red-900/30 text-sm text-red-900 font-bold">
               {error}
             </div>
           )}
           {infoMsg && (
-            <div className="p-3 rounded-xl bg-emerald-950/10 border border-emerald-900/30 text-xs text-emerald-950 font-semibold">
+            <div className="p-3.5 rounded-xl bg-emerald-950/10 border border-emerald-900/30 text-sm text-emerald-950 font-semibold">
               {infoMsg}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold uppercase mb-1 tracking-wider">
+            <label className="block text-xs font-bold uppercase mb-1.5 tracking-wider text-[#2C1810]">
               Authorized Admin Email
             </label>
             <div className="relative">
@@ -1716,14 +1716,14 @@ function AdminLoginView({
                 placeholder="admin@gmail.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+                className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-4 py-3 text-base font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
               />
             </div>
           </div>
 
           {mode !== 'forgot' && (
             <div>
-              <label className="block text-xs font-bold uppercase mb-1 tracking-wider">
+              <label className="block text-xs font-bold uppercase mb-1.5 tracking-wider text-[#2C1810]">
                 Password
               </label>
               <div className="relative">
@@ -1734,7 +1734,7 @@ function AdminLoginView({
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-11 py-3 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-11 py-3 text-base font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
                 />
                 <button
                   type="button"
@@ -1750,7 +1750,7 @@ function AdminLoginView({
 
           {mode === 'activate' && (
             <div>
-              <label className="block text-xs font-bold uppercase mb-1 tracking-wider">
+              <label className="block text-xs font-bold uppercase mb-1.5 tracking-wider text-[#2C1810]">
                 Confirm Password
               </label>
               <div className="relative">
@@ -1761,7 +1761,7 @@ function AdminLoginView({
                   placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-4 py-3 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-4 py-3 text-base font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
                 />
               </div>
             </div>
@@ -1772,7 +1772,7 @@ function AdminLoginView({
               <button
                 type="button"
                 onClick={() => switchMode('forgot')}
-                className="text-xs font-bold text-[#3E2723] hover:underline"
+                className="text-sm font-bold text-[#2C1810] hover:underline"
               >
                 Forgot password?
               </button>
@@ -1782,7 +1782,7 @@ function AdminLoginView({
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-60 text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl transition-all text-xs tracking-wider uppercase border border-[#8C6D53]/50 flex items-center justify-center space-x-2"
+            className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-60 text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl transition-all text-sm tracking-wider uppercase border border-[#8C6D53]/50 flex items-center justify-center space-x-2"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin text-[#C19A6B]" />}
             <span>
@@ -1796,7 +1796,7 @@ function AdminLoginView({
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className="w-full text-xs font-bold text-[#3E2723] hover:underline"
+              className="w-full text-sm font-bold text-[#2C1810] hover:underline"
             >
               ← Back to Admin Sign In
             </button>
@@ -1862,7 +1862,7 @@ function HomeView({
   };
 
   return (
-    <div className="space-y-10 font-serif">
+    <div className="space-y-10 font-sans">
       {/* Banner */}
       <div
         className={`${getBannerStyle()} rounded-[2.5rem] p-8 md:p-14 shadow-2xl relative overflow-hidden transition-all duration-700`}
@@ -2138,7 +2138,7 @@ function ExploreView({
   };
 
   return (
-    <div className="space-y-8 font-serif text-[#221814]">
+    <div className="space-y-8 font-sans text-[#1E1410]">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3E2723]">
@@ -2449,7 +2449,7 @@ function MyShelfView({
   );
 
   return (
-    <div className="space-y-8 font-serif text-[#221814]">
+    <div className="space-y-8 font-sans text-[#1E1410]">
       <div className="border-2 border-[#8C6D53]/40 rounded-[2.5rem] p-7 md:p-8 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white">
         <div>
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3E2723]">
@@ -2822,7 +2822,7 @@ function ReadingSalonView({
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 font-serif text-[#221814]">
+    <div className="max-w-4xl mx-auto space-y-8 font-sans text-[#1E1410]">
       {/* Official Librarian Notices */}
       {sortedAnnouncements.length > 0 && (
         <div className="space-y-3">
@@ -3159,7 +3159,7 @@ function ShareBookView({
   };
 
   return (
-    <div className="max-w-2xl mx-auto border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-8 md:p-12 shadow-2xl space-y-8 bg-white font-serif text-[#221814]">
+    <div className="max-w-2xl mx-auto border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-8 md:p-12 shadow-2xl space-y-8 bg-white font-sans text-[#1E1410]">
       {prefillBounty && (
         <div className="bg-emerald-950/10 border border-emerald-900/30 rounded-2xl p-3.5 text-xs font-bold text-emerald-900">
           Fulfilling Campus Bounty for {prefillBounty.requestedBy}: "{prefillBounty.title}"

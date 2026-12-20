@@ -79,8 +79,8 @@ export function BookDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto font-serif">
-      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-[2.5rem] max-w-3xl w-full p-7 md:p-10 space-y-6 shadow-2xl relative my-8 text-[#221814] max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto font-sans">
+      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-[2.5rem] max-w-3xl w-full p-7 md:p-10 space-y-6 shadow-2xl relative my-8 text-[#1E1410] max-h-[92vh] overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-6 right-6 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 transition-colors"
@@ -100,11 +100,11 @@ export function BookDetailModal({
           <div className="space-y-5 flex-1">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-                <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3E2723]">
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.16em] text-[#3E2723]">
                   {book.genre} {book.semesterTag ? `• ${book.semesterTag}` : ''}
                 </span>
                 <span
-                  className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                  className={`px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold border ${
                     book.availability === 'Available'
                       ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
                       : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
@@ -113,43 +113,43 @@ export function BookDetailModal({
                   {book.availability}
                 </span>
               </div>
-              <h2 className="text-2xl md:text-3xl font-extrabold">{book.title}</h2>
-              <p className="text-sm font-semibold italic opacity-85">by {book.author}</p>
+              <h2 className="text-2xl md:text-3xl font-serif font-extrabold">{book.title}</h2>
+              <p className="text-base font-medium text-[#4A3B31]">by {book.author}</p>
             </div>
 
-            <div className="space-y-2.5 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-4 text-xs shadow-inner font-semibold">
+            <div className="space-y-3 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-4 text-sm shadow-inner font-medium">
               <div className="flex justify-between gap-2">
-                <span className="opacity-75">Physical Condition:</span>
-                <span className="font-extrabold text-right">{book.condition}</span>
+                <span className="text-[#4A3B31]">Physical Condition:</span>
+                <span className="font-bold text-right">{book.condition}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="opacity-75">Shared By:</span>
-                <span className="font-extrabold">{book.student}</span>
+                <span className="text-[#4A3B31]">Shared By:</span>
+                <span className="font-bold">{book.student}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="opacity-75">Pickup Zone:</span>
-                <span className="font-extrabold text-right flex items-center space-x-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#8C6D53]" />
+                <span className="text-[#4A3B31]">Pickup Zone:</span>
+                <span className="font-bold text-right flex items-center space-x-1">
+                  <MapPin className="w-4 h-4 text-[#8C6D53]" />
                   <span>{book.pickupZone || CAMPUS_PICKUP_ZONES[0]}</span>
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="opacity-75">Sharing Mode:</span>
-                <span className="font-extrabold">{book.lendingMode || 'Semester Loan'}</span>
+                <span className="text-[#4A3B31]">Sharing Mode:</span>
+                <span className="font-bold">{book.lendingMode || 'Semester Loan'}</span>
               </div>
               {book.status === 'Approved' && (
-                <div className="pt-1.5 border-t border-[#8C6D53]/20 flex items-center space-x-1.5 text-emerald-900">
+                <div className="pt-2 border-t border-[#8C6D53]/20 flex items-center space-x-1.5 text-emerald-900 font-semibold">
                   <ShieldCheck className="w-4 h-4" />
                   <span>Condition audited by Campus Librarian</span>
                 </div>
               )}
             </div>
 
-            <div className="space-y-1">
-              <h4 className="text-xs font-bold uppercase tracking-wider opacity-85">
+            <div className="space-y-1.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
                 Scholar's Note
               </h4>
-              <p className="text-xs leading-relaxed bg-[#FAF6ED] border border-[#8C6D53]/40 p-3.5 rounded-2xl italic font-medium">
+              <p className="text-sm leading-relaxed bg-[#FAF6ED] border border-[#8C6D53]/40 p-4 rounded-2xl italic font-medium">
                 "{book.description}"
               </p>
             </div>
@@ -158,25 +158,25 @@ export function BookDetailModal({
             {!showRequestForm ? (
               <div className="flex items-center space-x-3 pt-1">
                 {isOwner ? (
-                  <div className="flex-1 bg-[#EFE8DC] text-[#3E2723] font-bold py-3.5 px-4 rounded-2xl text-xs text-center border border-[#8C6D53]/40">
+                  <div className="flex-1 bg-[#EFE8DC] text-[#2C1810] font-bold py-3.5 px-4 rounded-2xl text-sm text-center border border-[#8C6D53]/40">
                     You listed this volume ({book.status})
                   </div>
                 ) : existingRequest ? (
-                  <div className="flex-1 bg-emerald-950/15 text-emerald-900 font-bold py-3.5 px-4 rounded-2xl text-xs text-center border border-emerald-900/30">
+                  <div className="flex-1 bg-emerald-950/15 text-emerald-900 font-bold py-3.5 px-4 rounded-2xl text-sm text-center border border-emerald-900/30">
                     Request Status: {existingRequest.status}
                     {existingRequest.pickupPin ? ` • PIN #${existingRequest.pickupPin}` : ''}
                   </div>
                 ) : book.availability !== 'Available' ? (
                   <button
                     disabled
-                    className="flex-1 bg-gray-200 text-gray-500 font-bold py-3.5 rounded-2xl text-xs uppercase tracking-wider cursor-not-allowed"
+                    className="flex-1 bg-gray-200 text-gray-500 font-bold py-3.5 rounded-2xl text-sm uppercase tracking-wider cursor-not-allowed"
                   >
                     Currently {book.availability}
                   </button>
                 ) : (
                   <button
                     onClick={() => setShowRequestForm(true)}
-                    className="flex-1 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl text-xs uppercase tracking-wider flex items-center justify-center space-x-2 border border-[#8C6D53]/50 transition-all"
+                    className="flex-1 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border border-[#8C6D53]/50 transition-all"
                   >
                     <BookOpen className="w-4 h-4 text-[#C19A6B]" />
                     <span>Request Book / Swap</span>
@@ -201,40 +201,40 @@ export function BookDetailModal({
                 className="bg-[#FAF6ED] border-2 border-[#8C6D53]/50 rounded-2xl p-4 space-y-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#3E2723]">
+                  <span className="text-sm font-extrabold uppercase tracking-wider text-[#2C1810]">
                     Schedule Campus Handover
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowRequestForm(false)}
-                    className="text-xs underline opacity-75"
+                    className="text-sm underline font-semibold text-[#3E2723]"
                   >
                     Cancel
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
                       Exchange Type
                     </label>
                     <select
                       value={exchangeType}
                       onChange={(e) => setExchangeType(e.target.value as 'Borrow' | 'Book Swap')}
-                      className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
+                      className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold"
                     >
                       <option value="Borrow">Semester / Short Borrow</option>
                       <option value="Book Swap">Peer Book Swap</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold uppercase mb-1">
+                    <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
                       Preferred Time Slot
                     </label>
                     <select
                       value={preferredSlot}
                       onChange={(e) => setPreferredSlot(e.target.value)}
-                      className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
+                      className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold"
                     >
                       <option>Today • 1:15 PM (Lunch Break)</option>
                       <option>Today • 4:30 PM (After Classes)</option>
@@ -245,13 +245,13 @@ export function BookDetailModal({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold uppercase mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
                     Campus Handover Zone
                   </label>
                   <select
                     value={pickupZone}
                     onChange={(e) => setPickupZone(e.target.value)}
-                    className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
+                    className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold"
                   >
                     {CAMPUS_PICKUP_ZONES.map((z) => (
                       <option key={z} value={z}>
@@ -262,7 +262,7 @@ export function BookDetailModal({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold uppercase mb-1">
+                  <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
                     Message to Owner / Librarian
                   </label>
                   <input
@@ -270,15 +270,15 @@ export function BookDetailModal({
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="E.g., Need for 4th sem internals, can return after exams..."
-                    className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-semibold"
+                    className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-medium"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center space-x-1.5"
+                  className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] py-3 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center space-x-2"
                 >
-                  <Send className="w-3.5 h-3.5 text-[#C19A6B]" />
+                  <Send className="w-4 h-4 text-[#C19A6B]" />
                   <span>Confirm Borrow Request</span>
                 </button>
               </form>
@@ -288,7 +288,7 @@ export function BookDetailModal({
 
         {studentBooks.length > 0 && (
           <div className="pt-5 border-t border-[#8C6D53]/40 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider opacity-85">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
               More volumes shared by {book.student.split(' ')[0]}
             </h4>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -304,8 +304,8 @@ export function BookDetailModal({
                     className="w-10 h-14 object-cover rounded-lg border border-[#8C6D53]/30"
                   />
                   <div className="overflow-hidden">
-                    <div className="text-xs font-extrabold truncate">{b.title}</div>
-                    <div className="text-[10px] text-[#3E2723] italic font-bold">{b.genre}</div>
+                    <div className="text-sm font-bold truncate">{b.title}</div>
+                    <div className="text-xs text-[#4A3B31] font-semibold">{b.genre}</div>
                   </div>
                 </div>
               ))}
@@ -331,7 +331,7 @@ export function AdminOriginalModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 font-serif text-[#221814]">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 font-sans text-[#1E1410]">
       <div className="bg-white border-2 border-[#8C6D53]/60 rounded-[2.5rem] max-w-4xl w-full p-7 md:p-10 space-y-6 shadow-2xl relative max-h-[92vh] overflow-y-auto">
         <button
           onClick={onClose}
@@ -340,19 +340,19 @@ export function AdminOriginalModal({
           <X className="w-5 h-5" />
         </button>
 
-        <div className="space-y-1 pr-10">
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3E2723]">
+        <div className="space-y-1.5 pr-10">
+          <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.16em] text-[#3E2723]">
             Librarian Security & Condition Audit
           </span>
-          <h2 className="text-2xl font-extrabold">{book.title}</h2>
-          <p className="text-xs opacity-90 italic font-semibold">
+          <h2 className="text-2xl sm:text-3xl font-serif font-extrabold">{book.title}</h2>
+          <p className="text-sm text-[#4A3B31] font-medium">
             Submitted by {book.student} • Pickup Zone: {book.pickupZone || 'Campus Central Library'}
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-2 bg-[#FAF6ED] p-4 rounded-3xl border border-[#8C6D53]/40 shadow-inner">
-            <div className="flex items-center space-x-2 text-xs font-bold text-[#3E2723]">
+          <div className="space-y-2.5 bg-[#FAF6ED] p-4 rounded-3xl border border-[#8C6D53]/40 shadow-inner">
+            <div className="flex items-center space-x-2 text-sm font-bold text-[#2C1810]">
               <Lock className="w-4 h-4" />
               <span>Original Uploaded Image (Librarian Only)</span>
             </div>
@@ -363,13 +363,13 @@ export function AdminOriginalModal({
                 className="w-full h-full object-cover"
               />
             </div>
-            <p className="text-xs opacity-90 italic font-medium">
+            <p className="text-sm text-[#4A3B31] font-medium">
               Raw upload showing authentic background, lighting, and wear ({book.condition}).
             </p>
           </div>
 
-          <div className="space-y-2 bg-[#FAF6ED] p-4 rounded-3xl border border-[#8C6D53]/40 shadow-inner">
-            <div className="flex items-center space-x-2 text-xs font-bold text-emerald-800">
+          <div className="space-y-2.5 bg-[#FAF6ED] p-4 rounded-3xl border border-[#8C6D53]/40 shadow-inner">
+            <div className="flex items-center space-x-2 text-sm font-bold text-emerald-800">
               <Sparkles className="w-4 h-4" />
               <span>Processed Catalogue Presentation</span>
             </div>
@@ -380,14 +380,14 @@ export function AdminOriginalModal({
                 className="w-full h-full object-cover"
               />
             </div>
-            <p className="text-xs opacity-90 italic font-medium">
+            <p className="text-sm text-[#4A3B31] font-medium">
               Standardized portrait presentation shown to students after approval.
             </p>
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-bold uppercase tracking-wider text-[#3E2723]">
+          <label className="block text-xs sm:text-sm font-bold uppercase tracking-wider text-[#2C1810]">
             Librarian Audit Remarks (Visible to Submitting Student)
           </label>
           <input
@@ -395,20 +395,20 @@ export function AdminOriginalModal({
             value={auditNote}
             onChange={(e) => setAuditNote(e.target.value)}
             placeholder="Add condition verification note or rejection reason..."
-            className="w-full bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-xl px-4 py-2.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#3E2723]"
+            className="w-full bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#3E2723]"
           />
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[#8C6D53]/40">
           <button
             onClick={() => onDecision(book.id, 'Rejected', auditNote)}
-            className="px-5 py-3 rounded-2xl border-2 border-red-900/40 text-red-900 font-bold text-xs hover:bg-red-950/15"
+            className="px-5 py-3 rounded-2xl border-2 border-red-900/40 text-red-900 font-bold text-sm hover:bg-red-950/15"
           >
             Reject Submission
           </button>
           <button
             onClick={() => onDecision(book.id, 'Approved', auditNote)}
-            className="px-6 py-3 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider shadow-lg flex items-center space-x-2"
+            className="px-6 py-3 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-sm uppercase tracking-wider shadow-lg flex items-center space-x-2"
           >
             <Check className="w-4 h-4" />
             <span>Approve & Publish to Archive</span>
@@ -486,8 +486,8 @@ export function BookConciergeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 font-serif">
-      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-[2.5rem] max-w-2xl w-full p-6 md:p-8 space-y-5 shadow-2xl relative text-[#221814] flex flex-col h-[580px]">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 font-sans">
+      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-[2.5rem] max-w-2xl w-full p-6 md:p-8 space-y-5 shadow-2xl relative text-[#1E1410] flex flex-col h-[580px]">
         <button
           onClick={onClose}
           className="absolute top-6 right-6 p-2 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20"
@@ -500,8 +500,8 @@ export function BookConciergeModal({
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-xl font-extrabold">Campus Book Concierge</h3>
-            <p className="text-xs opacity-85 italic font-semibold">
+            <h3 className="text-xl sm:text-2xl font-serif font-extrabold">Campus Book Concierge</h3>
+            <p className="text-sm text-[#4A3B31] font-medium">
               Live inventory lookup across KSIT study zones & genres
             </p>
           </div>
@@ -514,10 +514,10 @@ export function BookConciergeModal({
               className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'} space-y-2`}
             >
               <div
-                className={`max-w-[85%] p-4 rounded-2xl text-xs leading-relaxed font-medium ${
+                className={`max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed font-medium ${
                   m.role === 'user'
                     ? 'bg-[#3E2723] text-[#F5F2EC] rounded-br-none shadow-md font-semibold'
-                    : 'bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-bl-none shadow-sm text-[#221814]'
+                    : 'bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-bl-none shadow-sm text-[#1E1410]'
                 }`}
               >
                 {m.text}
@@ -540,8 +540,8 @@ export function BookConciergeModal({
                         className="w-10 h-12 object-cover rounded-lg shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="text-xs font-extrabold truncate">{b.title}</div>
-                        <div className="text-[10px] opacity-75 italic truncate">
+                        <div className="text-sm font-bold truncate">{b.title}</div>
+                        <div className="text-xs text-[#4A3B31] truncate">
                           {b.genre} • {b.availability}
                         </div>
                       </div>
@@ -553,12 +553,12 @@ export function BookConciergeModal({
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {['Algorithms', 'Manga', 'Mystery', 'Recommend available'].map((chip) => (
             <button
               key={chip}
               onClick={() => setInputVal(chip)}
-              className="px-3 py-1 rounded-full bg-[#EFE8DC] hover:bg-[#E4D9C7] text-[11px] font-bold border border-[#8C6D53]/30"
+              className="px-3.5 py-1.5 rounded-full bg-[#EFE8DC] hover:bg-[#E4D9C7] text-xs font-bold border border-[#8C6D53]/30"
             >
               {chip}
             </button>
@@ -574,11 +574,11 @@ export function BookConciergeModal({
             placeholder="Search by subject, genre, author, or mood..."
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
-            className="flex-1 bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-2xl px-4 py-3 text-xs font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+            className="flex-1 bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-2xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
           />
           <button
             type="submit"
-            className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-5 py-3 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md"
+            className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-5 py-3 rounded-2xl text-sm font-bold uppercase tracking-wider shadow-md"
           >
             Ask ✒️
           </button>

@@ -2,14 +2,14 @@
 -- ALMANAK: Strictly Restrict Admin Access to Approved Administrator Emails
 -- Authorized Admins ONLY:
 --   1. shreyame193@gmail.com
---   2. sourabh.bayari7002@gmail.com
+--   2. sourabhbayari7002@gmail.com
 -- ============================================================================
 
 -- 1. Remove any unauthorized rows from public.app_admins
 DELETE FROM public.app_admins
 WHERE LOWER(BTRIM(email)) NOT IN (
   'shreyame193@gmail.com',
-  'sourabh.bayari7002@gmail.com'
+  'sourabhbayari7002@gmail.com'
 );
 
 -- 2. Enforce database-level CHECK constraint so no other email can ever be added as admin
@@ -21,7 +21,7 @@ ALTER TABLE public.app_admins
   CHECK (
     LOWER(BTRIM(email)) IN (
       'shreyame193@gmail.com',
-      'sourabh.bayari7002@gmail.com'
+      'sourabhbayari7002@gmail.com'
     )
   );
 
@@ -29,7 +29,7 @@ ALTER TABLE public.app_admins
 INSERT INTO public.app_admins (email, full_name, role, is_active)
 VALUES
   ('shreyame193@gmail.com', 'Shreya (Campus Admin)', 'admin', true),
-  ('sourabh.bayari7002@gmail.com', 'Sourabh Bayari (Campus Admin)', 'admin', true)
+  ('sourabhbayari7002@gmail.com', 'Sourabh Bayari (Campus Admin)', 'admin', true)
 ON CONFLICT (email) DO UPDATE SET
   is_active = true,
   role = 'admin';
@@ -58,7 +58,7 @@ AS $$
       AND u.email_confirmed_at IS NOT NULL
       AND LOWER(BTRIM(u.email)) IN (
         'shreyame193@gmail.com',
-        'sourabh.bayari7002@gmail.com'
+        'sourabhbayari7002@gmail.com'
       )
       AND LOWER(BTRIM(a.email)) = LOWER(BTRIM(u.email))
       AND a.is_active = true
@@ -89,7 +89,7 @@ BEGIN
 
   v_email := LOWER(BTRIM(COALESCE(v_user.email, '')));
 
-  IF v_email NOT IN ('shreyame193@gmail.com', 'sourabh.bayari7002@gmail.com') THEN
+  IF v_email NOT IN ('shreyame193@gmail.com', 'sourabhbayari7002@gmail.com') THEN
     RETURN NULL;
   END IF;
 

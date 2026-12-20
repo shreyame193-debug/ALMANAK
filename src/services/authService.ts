@@ -3,7 +3,7 @@ import { DbStudentAdminRecord, UserSession } from '@/types/campus';
 
 export const ALLOWED_ADMIN_EMAILS = [
   'shreyame193@gmail.com',
-  'sourabh.bayari7002@gmail.com',
+  'sourabhbayari7002@gmail.com',
 ] as const;
 
 export function isAllowedAdminEmail(rawEmail: string): boolean {
