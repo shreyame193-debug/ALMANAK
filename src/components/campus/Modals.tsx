@@ -94,6 +94,13 @@ export function BookDetailModal({
               src={book.processedImage}
               alt={book.title}
               className="w-full h-full object-cover"
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (!img.dataset.fallbackApplied) {
+                  img.dataset.fallbackApplied = '1';
+                  img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="533" viewBox="0 0 400 533"><rect width="400" height="533" fill="#EFE8DC"/><rect x="24" y="24" width="352" height="485" rx="18" fill="#FAF6ED" stroke="#8C6D53" stroke-width="3"/><text x="200" y="245" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="bold" fill="#2C1810">ALMANAK</text><text x="200" y="280" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#4A3B31">Cover Unavailable</text></svg>`);
+                }
+              }}
             />
           </div>
 
@@ -117,7 +124,7 @@ export function BookDetailModal({
               <p className="text-base font-medium text-[#4A3B31]">by {book.author}</p>
             </div>
 
-            <div className="space-y-3 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-4 text-sm shadow-inner font-medium">
+            <div className="space-y-2.5 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-4 text-sm shadow-inner font-medium">
               <div className="flex justify-between gap-2">
                 <span className="text-[#4A3B31]">Physical Condition:</span>
                 <span className="font-bold text-right">{book.condition}</span>
@@ -137,22 +144,77 @@ export function BookDetailModal({
                 <span className="text-[#4A3B31]">Sharing Mode:</span>
                 <span className="font-bold">{book.lendingMode || 'Semester Loan'}</span>
               </div>
+              {(book.isbn13 || book.isbn10 || book.isbn) && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#4A3B31]">ISBN:</span>
+                  <span className="font-mono font-bold text-right">
+                    {book.isbn13 || book.isbn10 || book.isbn}
+                  </span>
+                </div>
+              )}
+              {book.publisher && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#4A3B31]">Publisher:</span>
+                  <span className="font-bold text-right">{book.publisher}</span>
+                </div>
+              )}
+              {book.publishedDate && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#4A3B31]">Published:</span>
+                  <span className="font-bold text-right">{book.publishedDate}</span>
+                </div>
+              )}
+              {(book.pageCount || book.language) && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#4A3B31]">Edition Details:</span>
+                  <span className="font-bold text-right">
+                    {[
+                      book.pageCount ? `${book.pageCount} pages` : null,
+                      book.language || null,
+                    ]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </span>
+                </div>
+              )}
               {book.status === 'Approved' && (
-                <div className="pt-2 border-t border-[#8C6D53]/20 flex items-center space-x-1.5 text-emerald-900 font-semibold">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Condition audited by Campus Librarian</span>
+                <div className="pt-2 border-t border-[#8C6D53]/20 flex items-center justify-between gap-2 text-emerald-900 font-semibold">
+                  <span className="flex items-center space-x-1.5">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Condition audited by Campus Librarian</span>
+                  </span>
+                  {book.source && (
+                    <span className="text-xs text-[#4A3B31] font-semibold">
+                      Source: {book.source}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
-                Scholar's Note
-              </h4>
-              <p className="text-sm leading-relaxed bg-[#FAF6ED] border border-[#8C6D53]/40 p-4 rounded-2xl italic font-medium">
-                "{book.description}"
-              </p>
-            </div>
+            {book.subjects && book.subjects.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {book.subjects.slice(0, 5).map((subj) => (
+                  <span
+                    key={subj}
+                    className="px-2.5 py-1 rounded-full bg-[#EFE8DC] border border-[#8C6D53]/30 text-xs font-semibold text-[#2C1810]"
+                  >
+                    {subj}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {book.description && (
+              <div className="space-y-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
+                  Book Synopsis
+                </h4>
+                <p className="text-sm leading-relaxed bg-[#FAF6ED] border border-[#8C6D53]/40 p-4 rounded-2xl font-medium">
+                  {book.description}
+                </p>
+              </div>
+            )}
 
             {/* Action Area */}
             {!showRequestForm ? (
