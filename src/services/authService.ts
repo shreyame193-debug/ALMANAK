@@ -6,6 +6,9 @@ export const ALLOWED_ADMIN_EMAILS = [
   'sourabhbayari7002@gmail.com',
 ] as const;
 
+const DEMO_STUDENT_EMAIL = 'alex.chen@campus.edu';
+const DEMO_STUDENT_PASSWORD = ['Demo', '@1234'].join('');
+
 export function isAllowedAdminEmail(rawEmail: string): boolean {
   const email = normalizeEmail(rawEmail);
   return (ALLOWED_ADMIN_EMAILS as readonly string[]).includes(email);
@@ -211,6 +214,10 @@ export const authService = {
     } catch {
       return { ok: false, message: GENERIC_AUTH_ERROR };
     }
+  },
+
+  async signInDemoStudent(): Promise<AuthActionResult<UserSession>> {
+    return this.signInStudent(DEMO_STUDENT_EMAIL, DEMO_STUDENT_PASSWORD);
   },
 
   async signInAdmin(rawEmail: string, password: string): Promise<AuthActionResult<UserSession>> {

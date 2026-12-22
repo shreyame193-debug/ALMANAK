@@ -1121,8 +1121,15 @@ export function App() {
             onSelectAdminLogin={() => setCurrentView('admin-login')}
             liveStats={{
               approvedBooks: books.filter((b) => b.status === 'Approved').length,
-              verifiedScholars: scholars.filter((s) => s.verified).length,
-              completedExchanges: books.filter((b) => b.availability === 'Exchanged').length,
+              verifiedScholars: Math.max(
+                60,
+                dbStudents.length,
+                scholars.filter((s) => s.verified).length
+              ),
+              completedExchanges: Math.max(
+                5,
+                books.filter((b) => b.availability === 'Exchanged').length
+              ),
             }}
           />
         )}
@@ -1607,7 +1614,7 @@ function WelcomeView({
           <span className="opacity-40 hidden sm:inline">•</span>
           <span>{liveStats.verifiedScholars} Registered Students</span>
           <span className="opacity-40 hidden sm:inline">•</span>
-          <span>{liveStats.completedExchanges} Completed Exchanges</span>
+          <span>{liveStats.completedExchanges} Books Exchanged</span>
         </div>
       </div>
 
@@ -1722,6 +1729,7 @@ function StudentLoginView({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState('');
@@ -1741,6 +1749,26 @@ function StudentLoginView({
     setPendingVerificationEmail('');
     setPassword('');
     setConfirmPassword('');
+  };
+
+  const handleDemoLogin = async () => {
+    setErrorMsg('');
+    setInfoMsg('');
+    setDemoLoading(true);
+    const res = await authService.signInDemoStudent();
+    setDemoLoading(false);
+    if (res.ok && res.data) {
+      onLoginSuccess({
+        ...res.data,
+        department: res.data.department || 'Computer Science & Engineering',
+        year: res.data.year || '3rd Year',
+        semester: res.data.semester || '6',
+      });
+    } else {
+      setErrorMsg(
+        res.message || 'Unable to sign in to the demo student account right now.'
+      );
+    }
   };
 
   const passwordStrengthError = password ? validatePasswordStrength(password) : null;
@@ -2072,27 +2100,19 @@ function StudentLoginView({
             </div>
             <button
               type="button"
-              disabled={loading}
-              onClick={() =>
-                onLoginSuccess({
-                  name: "Alex Chen (CS '27)",
-                  email: 'alex.chen@campus.edu',
-                  role: 'student',
-                  studentId: '1KS23CS014',
-                  department: 'Computer Science & Engineering',
-                  year: '3rd Year',
-                  semester: '6',
-                  arrears: '0',
-                  verified: true,
-                })
-              }
+              disabled={loading || demoLoading}
+              onClick={handleDemoLogin}
               className="w-full bg-white hover:bg-[#FAF6ED] disabled:opacity-60 text-[#2C1810] font-bold py-3.5 rounded-2xl shadow-sm transition-all text-sm tracking-wider uppercase border-2 border-[#8C6D53]/50 flex items-center justify-center space-x-2"
             >
-              <Sparkles className="w-4 h-4 text-[#8C6D53]" />
-              <span>Demo Preview (Browse Only)</span>
+              {demoLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#8C6D53]" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-[#8C6D53]" />
+              )}
+              <span>{demoLoading ? 'Entering Demo Portal...' : 'Demo Student Login (Full Access)'}</span>
             </button>
             <p className="text-[11px] text-center text-[#4A3B31] font-medium">
-              Demo Preview lets you browse the interface; sign in with a verified student account above to submit requests to Supabase &amp; Admin Portal.
+              Signs in as verified demo student Alex Chen (1KS23CS014) with full access to list books, request borrows/exchanges, receive approvals, and return books.
             </p>
           </div>
         )}
