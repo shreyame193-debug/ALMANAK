@@ -96,7 +96,7 @@ function mapDbRowToBook(row: any): BookItem {
     processedImage: row.processed_image_url || row.original_image_url,
     status: (row.status as 'Approved' | 'Pending Review' | 'Rejected') || 'Approved',
     uploadDate: row.upload_date || new Date().toISOString().split('T')[0],
-    student: row.student_name || 'Campus Library Archive',
+    student: row.student_name || 'Campus Student',
     studentEmail: row.student_email || undefined,
     pickupZone: row.pickup_zone || undefined,
     lendingMode: row.lending_mode || undefined,
@@ -322,7 +322,7 @@ export const supabaseService = {
     }
   },
 
-  // 4. Update book approval status in Supabase (Librarian action)
+  // 4. Update book approval status in Supabase (Admin supervision action)
   async updateBookStatus(id: string, status: 'Approved' | 'Rejected', adminNotes?: string): Promise<boolean> {
     const client = getSupabaseClient();
     if (!client) return false;
@@ -332,9 +332,9 @@ export const supabaseService = {
         .from('books')
         .update({
           status,
-          admin_notes: adminNotes || `Reviewed and marked as ${status} by Campus Librarian.`,
+          admin_notes: adminNotes || `Reviewed and marked as ${status} by Platform Admin.`,
           reviewed_at: new Date().toISOString(),
-          reviewed_by: 'Chief Campus Librarian',
+          reviewed_by: 'ALMANAK Platform Admin',
         })
         .eq('id', id);
 
@@ -345,6 +345,47 @@ export const supabaseService = {
       return true;
     } catch (err) {
       console.error('Supabase update status error:', err);
+      return false;
+    }
+  },
+
+  // 4b. Update student's own book listing details
+  async updateBookListing(
+    id: string,
+    updates: Partial<Pick<BookItem, 'title' | 'author' | 'genre' | 'condition' | 'availability' | 'pickupZone' | 'lendingMode' | 'description'>>
+  ): Promise<boolean> {
+    const client = getSupabaseClient();
+    if (!client) return false;
+
+    try {
+      const payload: Record<string, any> = {};
+      if (updates.title !== undefined) payload.title = updates.title;
+      if (updates.author !== undefined) payload.author = updates.author;
+      if (updates.genre !== undefined) {
+        payload.genre = updates.genre;
+        payload.category = updates.genre;
+      }
+      if (updates.condition !== undefined) payload.condition = updates.condition;
+      if (updates.availability !== undefined) payload.availability = updates.availability;
+      if (updates.pickupZone !== undefined) payload.pickup_zone = updates.pickupZone;
+      if (updates.lendingMode !== undefined) payload.lending_mode = updates.lendingMode;
+      if (updates.description !== undefined) payload.description = updates.description;
+
+      const { error } = await client.from('books').update(payload).eq('id', id);
+      return !error;
+    } catch {
+      return false;
+    }
+  },
+
+  // 4c. Delete a book listing (Owner or Admin)
+  async deleteBook(id: string): Promise<boolean> {
+    const client = getSupabaseClient();
+    if (!client) return false;
+    try {
+      const { error } = await client.from('books').delete().eq('id', id);
+      return !error;
+    } catch {
       return false;
     }
   },

@@ -1,6 +1,12 @@
 export type BookStatus = 'Approved' | 'Pending Review' | 'Rejected';
 export type BookAvailability = 'Available' | 'Reserved' | 'Exchanged';
-export type LendingMode = 'Semester Loan' | 'Permanent Swap' | 'Study Circle Share';
+export type LendingMode =
+  | 'Borrow or Exchange'
+  | 'Borrow Only'
+  | 'Exchange Only'
+  | 'Semester Loan'
+  | 'Permanent Swap'
+  | 'Study Circle Share';
 
 export interface BookItem {
   id: string;
@@ -32,6 +38,10 @@ export interface BookItem {
   subjects?: string[];
   source?: string;
   externalId?: string;
+  borrowAvailable?: boolean;
+  exchangeAvailable?: boolean;
+  isReported?: boolean;
+  reportReason?: string;
   processingLog: {
     detected: boolean;
     backgroundRemoved: boolean;
@@ -106,6 +116,9 @@ export interface ExchangeRequest {
   note: string;
   status: ExchangeStatus;
   pickupPin?: string;
+  dueDate?: string;
+  returnedAt?: string;
+  offeredBookTitle?: string;
   createdAt: string;
   completedAt?: string;
 }
@@ -165,7 +178,12 @@ export interface CampusAnnouncement {
   id: string;
   title: string;
   message: string;
-  category: 'Book Drive' | 'Library Notice' | 'Exam Week' | 'Reading Event';
+  category:
+    | 'Book Drive'
+    | 'Platform Notice'
+    | 'Exam Week'
+    | 'Exchange Meetup'
+    | 'Reading Event';
   location: string;
   publishedBy: string;
   publishedAt: string;

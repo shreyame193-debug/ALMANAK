@@ -30,7 +30,7 @@ function logAuthDiagnostic(
 }
 
 const GENERIC_SIGNUP_ERROR =
-  'Unable to create an account with this email address. Please ensure you use your active registered campus email, or contact the library administrator.';
+  'Unable to create an account with this email address. Please ensure you use your active registered campus email, or contact the platform admin.';
 
 export interface AuthActionResult<T = void> {
   ok: boolean;

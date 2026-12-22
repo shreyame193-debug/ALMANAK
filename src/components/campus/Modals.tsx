@@ -1,17 +1,24 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeftRight,
   BookOpen,
   Check,
-  Heart,
   Lock,
   MapPin,
   Send,
   ShieldCheck,
   Sparkles,
+  Heart,
   X,
 } from 'lucide-react';
 import { CAMPUS_PICKUP_ZONES } from '@/data/campusSeed';
 import { BookItem, ExchangeRequest, UserSession } from '@/types/campus';
+
+const MODAL_COVER_FALLBACK =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="533" viewBox="0 0 400 533"><rect width="400" height="533" fill="#EFE8DC"/><rect x="24" y="24" width="352" height="485" rx="18" fill="#FAF6ED" stroke="#8C6D53" stroke-width="3"/><text x="200" y="245" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="bold" fill="#2C1810">ALMANAK</text><text x="200" y="280" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#4A3B31">Cover Unavailable</text></svg>'
+  );
 
 interface BookDetailModalProps {
   book: BookItem;
@@ -27,6 +34,7 @@ interface BookDetailModalProps {
     pickupZone: string;
     preferredSlot: string;
     exchangeType: 'Borrow' | 'Book Swap';
+    offeredBookTitle?: string;
     note: string;
   }) => void;
 }
@@ -58,11 +66,23 @@ export function BookDetailModal({
   );
   const [preferredSlot, setPreferredSlot] = useState('Today • 1:15 PM (Lunch Break)');
   const [exchangeType, setExchangeType] = useState<'Borrow' | 'Book Swap'>('Borrow');
+  const [offeredBookTitle, setOfferedBookTitle] = useState('');
   const [note, setNote] = useState('');
+
+  const borrowAllowed =
+    book.borrowAvailable ??
+    (book.lendingMode !== 'Exchange Only' && book.lendingMode !== 'Permanent Swap');
+  const exchangeAllowed =
+    book.exchangeAvailable ?? book.lendingMode !== 'Borrow Only';
 
   const studentBooks = books.filter(
     (b) => b.status === 'Approved' && b.student === book.student && b.id !== book.id
   );
+
+  const openRequestAs = (type: 'Borrow' | 'Book Swap') => {
+    setExchangeType(type);
+    setShowRequestForm(true);
+  };
 
   const handleRequestSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,9 +91,15 @@ export function BookDetailModal({
       pickupZone,
       preferredSlot,
       exchangeType,
+      offeredBookTitle:
+        exchangeType === 'Book Swap' ? offeredBookTitle.trim() || undefined : undefined,
       note:
         note.trim() ||
-        `Hi! I'd love to ${exchangeType === 'Book Swap' ? 'swap for' : 'borrow'} "${book.title}".`,
+        (exchangeType === 'Book Swap'
+          ? `Hi! I'd like to propose a book exchange for "${book.title}"${
+              offeredBookTitle.trim() ? ` (offering "${offeredBookTitle.trim()}")` : ''
+            }.`
+          : `Hi! I'd like to borrow "${book.title}" and coordinate return with you.`),
     });
     setShowRequestForm(false);
   };
@@ -84,6 +110,7 @@ export function BookDetailModal({
         <button
           onClick={onClose}
           className="absolute top-6 right-6 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 transition-colors"
+          aria-label="Close book details"
         >
           <X className="w-5 h-5" />
         </button>
@@ -98,7 +125,7 @@ export function BookDetailModal({
                 const img = e.currentTarget;
                 if (!img.dataset.fallbackApplied) {
                   img.dataset.fallbackApplied = '1';
-                  img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="533" viewBox="0 0 400 533"><rect width="400" height="533" fill="#EFE8DC"/><rect x="24" y="24" width="352" height="485" rx="18" fill="#FAF6ED" stroke="#8C6D53" stroke-width="3"/><text x="200" y="245" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="bold" fill="#2C1810">ALMANAK</text><text x="200" y="280" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#4A3B31">Cover Unavailable</text></svg>`);
+                  img.src = MODAL_COVER_FALLBACK;
                 }
               }}
             />
@@ -126,23 +153,29 @@ export function BookDetailModal({
 
             <div className="space-y-2.5 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-4 text-sm shadow-inner font-medium">
               <div className="flex justify-between gap-2">
+                <span className="text-[#4A3B31]">Book Owner:</span>
+                <span className="font-bold text-right">{book.student}</span>
+              </div>
+              <div className="flex justify-between gap-2">
                 <span className="text-[#4A3B31]">Physical Condition:</span>
                 <span className="font-bold text-right">{book.condition}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#4A3B31]">Shared By:</span>
-                <span className="font-bold">{book.student}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-[#4A3B31]">Pickup Zone:</span>
+                <span className="text-[#4A3B31]">Campus Meetup Spot:</span>
                 <span className="font-bold text-right flex items-center space-x-1">
                   <MapPin className="w-4 h-4 text-[#8C6D53]" />
                   <span>{book.pickupZone || CAMPUS_PICKUP_ZONES[0]}</span>
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-[#4A3B31]">Sharing Mode:</span>
-                <span className="font-bold">{book.lendingMode || 'Semester Loan'}</span>
+                <span className="text-[#4A3B31]">Sharing Options:</span>
+                <span className="font-bold text-right">
+                  {borrowAllowed && exchangeAllowed
+                    ? 'Borrow or Exchange'
+                    : borrowAllowed
+                    ? 'Borrow Only'
+                    : 'Exchange Only'}
+                </span>
               </div>
               {(book.isbn13 || book.isbn10 || book.isbn) && (
                 <div className="flex justify-between gap-2">
@@ -181,11 +214,11 @@ export function BookDetailModal({
                 <div className="pt-2 border-t border-[#8C6D53]/20 flex items-center justify-between gap-2 text-emerald-900 font-semibold">
                   <span className="flex items-center space-x-1.5">
                     <ShieldCheck className="w-4 h-4" />
-                    <span>Condition audited by Campus Librarian</span>
+                    <span>Verified Student Listing • Admin Supervised</span>
                   </span>
                   {book.source && (
                     <span className="text-xs text-[#4A3B31] font-semibold">
-                      Source: {book.source}
+                      Data: {book.source}
                     </span>
                   )}
                 </div>
@@ -208,7 +241,7 @@ export function BookDetailModal({
             {book.description && (
               <div className="space-y-1.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
-                  Book Synopsis
+                  About This Book
                 </h4>
                 <p className="text-sm leading-relaxed bg-[#FAF6ED] border border-[#8C6D53]/40 p-4 rounded-2xl font-medium">
                   {book.description}
@@ -218,44 +251,64 @@ export function BookDetailModal({
 
             {/* Action Area */}
             {!showRequestForm ? (
-              <div className="flex items-center space-x-3 pt-1">
-                {isOwner ? (
-                  <div className="flex-1 bg-[#EFE8DC] text-[#2C1810] font-bold py-3.5 px-4 rounded-2xl text-sm text-center border border-[#8C6D53]/40">
-                    You listed this volume ({book.status})
-                  </div>
-                ) : existingRequest ? (
-                  <div className="flex-1 bg-emerald-950/15 text-emerald-900 font-bold py-3.5 px-4 rounded-2xl text-sm text-center border border-emerald-900/30">
-                    Request Status: {existingRequest.status}
-                    {existingRequest.pickupPin ? ` • PIN #${existingRequest.pickupPin}` : ''}
-                  </div>
-                ) : book.availability !== 'Available' ? (
-                  <button
-                    disabled
-                    className="flex-1 bg-gray-200 text-gray-500 font-bold py-3.5 rounded-2xl text-sm uppercase tracking-wider cursor-not-allowed"
-                  >
-                    Currently {book.availability}
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => setShowRequestForm(true)}
-                    className="flex-1 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border border-[#8C6D53]/50 transition-all"
-                  >
-                    <BookOpen className="w-4 h-4 text-[#C19A6B]" />
-                    <span>Request Book / Swap</span>
-                  </button>
-                )}
+              <div className="space-y-2.5 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {isOwner ? (
+                    <div className="flex-1 bg-[#EFE8DC] text-[#2C1810] font-bold py-3.5 px-4 rounded-2xl text-sm text-center border border-[#8C6D53]/40">
+                      This is your listed book ({book.status})
+                    </div>
+                  ) : existingRequest ? (
+                    <div className="flex-1 bg-emerald-950/15 text-emerald-900 font-bold py-3.5 px-4 rounded-2xl text-sm text-center border border-emerald-900/30">
+                      Request Status: {existingRequest.status}
+                      {existingRequest.pickupPin ? ` • Handover PIN #${existingRequest.pickupPin}` : ''}
+                    </div>
+                  ) : book.availability !== 'Available' ? (
+                    <button
+                      disabled
+                      className="flex-1 bg-gray-200 text-gray-500 font-bold py-3.5 rounded-2xl text-sm uppercase tracking-wider cursor-not-allowed"
+                    >
+                      Currently {book.availability}
+                    </button>
+                  ) : (
+                    <>
+                      {borrowAllowed && (
+                        <button
+                          onClick={() => openRequestAs('Borrow')}
+                          className="flex-1 min-w-[160px] bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 px-4 rounded-2xl shadow-lg text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border border-[#8C6D53]/50 transition-all"
+                        >
+                          <BookOpen className="w-4 h-4 text-[#C19A6B]" />
+                          <span>Request to Borrow</span>
+                        </button>
+                      )}
+                      {exchangeAllowed && (
+                        <button
+                          onClick={() => openRequestAs('Book Swap')}
+                          className="flex-1 min-w-[160px] bg-[#EFE8DC] hover:bg-[#E4D9C7] text-[#2C1810] font-bold py-3.5 px-4 rounded-2xl shadow-sm text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border-2 border-[#8C6D53]/50 transition-all"
+                        >
+                          <ArrowLeftRight className="w-4 h-4 text-[#3E2723]" />
+                          <span>Propose Exchange</span>
+                        </button>
+                      )}
+                    </>
+                  )}
 
-                <button
-                  onClick={(e) => toggleWishlist(book.id, e)}
-                  className={`p-3.5 rounded-2xl border-2 border-[#8C6D53]/50 transition-all ${
-                    isWishlisted ? 'bg-[#3E2723] text-[#C19A6B]' : 'bg-[#FAF6ED]'
-                  }`}
-                  title={isWishlisted ? 'Remove from Wishlist' : 'Save to Wishlist'}
-                >
-                  <Heart
-                    className={`w-5 h-5 ${isWishlisted ? 'fill-[#C19A6B] text-[#C19A6B]' : ''}`}
-                  />
-                </button>
+                  <button
+                    onClick={(e) => toggleWishlist(book.id, e)}
+                    className={`p-3.5 rounded-2xl border-2 border-[#8C6D53]/50 transition-all ${
+                      isWishlisted ? 'bg-[#3E2723] text-[#C19A6B]' : 'bg-[#FAF6ED]'
+                    }`}
+                    title={isWishlisted ? 'Remove from Saved Books' : 'Save for Later'}
+                  >
+                    <Heart
+                      className={`w-5 h-5 ${isWishlisted ? 'fill-[#C19A6B] text-[#C19A6B]' : ''}`}
+                    />
+                  </button>
+                </div>
+                {!isOwner && !existingRequest && book.availability === 'Available' && (
+                  <p className="text-xs text-[#4A3B31] font-medium">
+                    Submit a borrowing or exchange request and track approval in <strong>My Books &amp; Requests</strong>. Coordinate pickup and return directly with the book owner.
+                  </p>
+                )}
               </div>
             ) : (
               <form
@@ -264,7 +317,9 @@ export function BookDetailModal({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-extrabold uppercase tracking-wider text-[#2C1810]">
-                    Schedule Campus Handover
+                    {exchangeType === 'Borrow'
+                      ? 'Submit Borrowing Request'
+                      : 'Propose Peer Book Exchange'}
                   </span>
                   <button
                     type="button"
@@ -278,20 +333,20 @@ export function BookDetailModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
-                      Exchange Type
+                      Request Type
                     </label>
                     <select
                       value={exchangeType}
                       onChange={(e) => setExchangeType(e.target.value as 'Borrow' | 'Book Swap')}
                       className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold"
                     >
-                      <option value="Borrow">Semester / Short Borrow</option>
-                      <option value="Book Swap">Peer Book Swap</option>
+                      {borrowAllowed && <option value="Borrow">Borrow from Owner</option>}
+                      {exchangeAllowed && <option value="Book Swap">Book-for-Book Exchange</option>}
                     </select>
                   </div>
                   <div>
                     <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
-                      Preferred Time Slot
+                      Preferred Meetup Time
                     </label>
                     <select
                       value={preferredSlot}
@@ -301,14 +356,29 @@ export function BookDetailModal({
                       <option>Today • 1:15 PM (Lunch Break)</option>
                       <option>Today • 4:30 PM (After Classes)</option>
                       <option>Tomorrow • 10:45 AM (Tea Break)</option>
-                      <option>Library Locker Drop-off</option>
+                      <option>Flexible — Coordinate with Owner</option>
                     </select>
                   </div>
                 </div>
 
+                {exchangeType === 'Book Swap' && (
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
+                      Book You Are Offering in Exchange
+                    </label>
+                    <input
+                      type="text"
+                      value={offeredBookTitle}
+                      onChange={(e) => setOfferedBookTitle(e.target.value)}
+                      placeholder="E.g., Clean Code or Norwegian Wood (or let owner pick from your shelf)"
+                      className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-medium"
+                    />
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
-                    Campus Handover Zone
+                    Campus Meetup Spot
                   </label>
                   <select
                     value={pickupZone}
@@ -325,13 +395,17 @@ export function BookDetailModal({
 
                 <div>
                   <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
-                    Message to Owner / Librarian
+                    Message to Book Owner &amp; Admin
                   </label>
                   <input
                     type="text"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="E.g., Need for 4th sem internals, can return after exams..."
+                    placeholder={
+                      exchangeType === 'Borrow'
+                        ? 'E.g., Need this for 2 weeks before internals; will return in same condition.'
+                        : 'E.g., Happy to swap permanently or for this semester!'
+                    }
                     className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-medium"
                   />
                 </div>
@@ -341,7 +415,11 @@ export function BookDetailModal({
                   className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] py-3 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center space-x-2"
                 >
                   <Send className="w-4 h-4 text-[#C19A6B]" />
-                  <span>Confirm Borrow Request</span>
+                  <span>
+                    {exchangeType === 'Borrow'
+                      ? 'Send Borrowing Request'
+                      : 'Send Exchange Proposal'}
+                  </span>
                 </button>
               </form>
             )}
@@ -351,10 +429,10 @@ export function BookDetailModal({
         {studentBooks.length > 0 && (
           <div className="pt-5 border-t border-[#8C6D53]/40 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
-              More volumes shared by {book.student.split(' ')[0]}
+              More books shared by {book.student.split(' ')[0]}
             </h4>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {studentBooks.map((b) => (
+              {studentBooks.slice(0, 6).map((b) => (
                 <div
                   key={b.id}
                   onClick={() => onSelectBook(b)}
@@ -389,7 +467,7 @@ export function AdminOriginalModal({
   onDecision: (id: string, status: 'Approved' | 'Rejected', notes: string) => void;
 }) {
   const [auditNote, setAuditNote] = useState(
-    book.adminNotes || 'Physical condition matches raw photo; cover framing verified.'
+    book.adminNotes || 'Listing details and cover photo verified for campus exchange.'
   );
 
   return (
@@ -398,17 +476,18 @@ export function AdminOriginalModal({
         <button
           onClick={onClose}
           className="absolute top-6 right-6 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 transition-colors"
+          aria-label="Close review modal"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="space-y-1.5 pr-10">
           <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.16em] text-[#3E2723]">
-            Librarian Security & Condition Audit
+            Admin Listing Review &amp; Quality Check
           </span>
           <h2 className="text-2xl sm:text-3xl font-serif font-extrabold">{book.title}</h2>
           <p className="text-sm text-[#4A3B31] font-medium">
-            Submitted by {book.student} • Pickup Zone: {book.pickupZone || 'Campus Central Library'}
+            Listed by {book.student} • Meetup Spot: {book.pickupZone || CAMPUS_PICKUP_ZONES[0]}
           </p>
         </div>
 
@@ -416,47 +495,47 @@ export function AdminOriginalModal({
           <div className="space-y-2.5 bg-[#FAF6ED] p-4 rounded-3xl border border-[#8C6D53]/40 shadow-inner">
             <div className="flex items-center space-x-2 text-sm font-bold text-[#2C1810]">
               <Lock className="w-4 h-4" />
-              <span>Original Uploaded Image (Librarian Only)</span>
+              <span>Submitted Book Cover (Admin Review)</span>
             </div>
             <div className="w-full aspect-[4/3] bg-gray-900 rounded-2xl overflow-hidden border border-[#8C6D53]/40">
               <img
                 src={book.originalImage}
-                alt="Original Raw"
+                alt="Submitted Cover"
                 className="w-full h-full object-cover"
               />
             </div>
             <p className="text-sm text-[#4A3B31] font-medium">
-              Raw upload showing authentic background, lighting, and wear ({book.condition}).
+              Owner-reported condition: {book.condition}.
             </p>
           </div>
 
           <div className="space-y-2.5 bg-[#FAF6ED] p-4 rounded-3xl border border-[#8C6D53]/40 shadow-inner">
             <div className="flex items-center space-x-2 text-sm font-bold text-emerald-800">
               <Sparkles className="w-4 h-4" />
-              <span>Processed Catalogue Presentation</span>
+              <span>Student-Facing Listing Preview</span>
             </div>
             <div className="w-full aspect-[4/3] bg-gray-900 rounded-2xl overflow-hidden border border-[#8C6D53]/40 flex items-center justify-center">
               <img
                 src={book.processedImage}
-                alt="Processed"
+                alt="Listing Preview"
                 className="w-full h-full object-cover"
               />
             </div>
             <p className="text-sm text-[#4A3B31] font-medium">
-              Standardized portrait presentation shown to students after approval.
+              Appears in campus discovery once approved by an admin.
             </p>
           </div>
         </div>
 
         <div className="space-y-1.5">
           <label className="block text-xs sm:text-sm font-bold uppercase tracking-wider text-[#2C1810]">
-            Librarian Audit Remarks (Visible to Submitting Student)
+            Admin Review Note (Visible to Book Owner)
           </label>
           <input
             type="text"
             value={auditNote}
             onChange={(e) => setAuditNote(e.target.value)}
-            placeholder="Add condition verification note or rejection reason..."
+            placeholder="Add verification note or reason for removal/rejection..."
             className="w-full bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#3E2723]"
           />
         </div>
@@ -466,14 +545,14 @@ export function AdminOriginalModal({
             onClick={() => onDecision(book.id, 'Rejected', auditNote)}
             className="px-5 py-3 rounded-2xl border-2 border-red-900/40 text-red-900 font-bold text-sm hover:bg-red-950/15"
           >
-            Reject Submission
+            Reject Listing
           </button>
           <button
             onClick={() => onDecision(book.id, 'Approved', auditNote)}
             className="px-6 py-3 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-sm uppercase tracking-wider shadow-lg flex items-center space-x-2"
           >
             <Check className="w-4 h-4" />
-            <span>Approve & Publish to Archive</span>
+            <span>Approve Listing</span>
           </button>
         </div>
       </div>
@@ -500,7 +579,7 @@ export function BookConciergeModal({
   const [messages, setMessages] = useState<ConciergeMessage[]>([
     {
       role: 'assistant',
-      text: `Greetings, scholar. I search our live campus archive (${approvedBooks.length} verified volumes). Ask me for a textbook, semester subject, manga, mystery thriller, or mood!`,
+      text: `Hi! I search books currently shared by students on ALMANAK (${approvedBooks.length} listed books). Ask me for a textbook, semester subject, manga, mystery thriller, or ISBN!`,
     },
   ]);
   const [inputVal, setInputVal] = useState('');
@@ -513,31 +592,30 @@ export function BookConciergeModal({
     const q = query.toLowerCase();
     setInputVal('');
 
-    // Search actual live approved campus inventory
     const matches = approvedBooks.filter((b) => {
-      const hay = `${b.title} ${b.author} ${b.genre} ${b.description} ${b.semesterTag || ''} ${b.pickupZone || ''}`.toLowerCase();
+      const hay = `${b.title} ${b.author} ${b.genre} ${b.description} ${b.isbn || ''} ${b.semesterTag || ''} ${b.pickupZone || ''}`.toLowerCase();
       const tokens = q.split(/\s+/).filter((t) => t.length > 2);
       return tokens.some((tok) => hay.includes(tok));
     });
 
     let replyText = '';
     if (matches.length > 0) {
-      replyText = `I found ${matches.length} matching volume${matches.length > 1 ? 's' : ''} right here on campus. Click any card below to inspect or request a handover:`;
+      replyText = `Found ${matches.length} student-listed book${matches.length > 1 ? 's' : ''} matching your query. Click any card below to view details, borrow, or propose an exchange:`;
     } else if (q.includes('available') || q.includes('recommend') || q.includes('pick')) {
-      const available = approvedBooks.filter((b) => b.availability === 'Available').slice(0, 3);
+      const available = approvedBooks.filter((b) => b.availability === 'Available').slice(0, 4);
       setMessages((prev) => [
         ...prev,
         { role: 'user', text: query },
         {
           role: 'assistant',
-          text: 'Here are top available reads currently ready for pickup across campus:',
+          text: 'Here are books shared by students that are available to borrow or exchange right now:',
           matchedBooks: available,
         },
       ]);
       return;
     } else {
       replyText =
-        'I did not find an exact match in the live campus shelves yet. You can post a request on the "Wanted on Campus" Bounty Board in Explore so a classmate can share their copy!';
+        'No student has listed a matching copy yet. Open Browse & Requests → Wanted Book Requests to ask your campus community if someone owns a copy!';
     }
 
     setMessages((prev) => [
@@ -553,6 +631,7 @@ export function BookConciergeModal({
         <button
           onClick={onClose}
           className="absolute top-6 right-6 p-2 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20"
+          aria-label="Close book finder"
         >
           <X className="w-5 h-5" />
         </button>
@@ -562,9 +641,9 @@ export function BookConciergeModal({
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-xl sm:text-2xl font-serif font-extrabold">Campus Book Concierge</h3>
+            <h3 className="text-xl sm:text-2xl font-serif font-extrabold">Campus Book Finder</h3>
             <p className="text-sm text-[#4A3B31] font-medium">
-              Live inventory lookup across KSIT study zones & genres
+              Search books shared by students across campus meetup spots
             </p>
           </div>
         </div>
@@ -633,7 +712,7 @@ export function BookConciergeModal({
         >
           <input
             type="text"
-            placeholder="Search by subject, genre, author, or mood..."
+            placeholder="Search by title, subject, genre, or author..."
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             className="flex-1 bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-2xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
@@ -642,7 +721,7 @@ export function BookConciergeModal({
             type="submit"
             className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-5 py-3 rounded-2xl text-sm font-bold uppercase tracking-wider shadow-md"
           >
-            Ask ✒️
+            Find
           </button>
         </form>
       </div>

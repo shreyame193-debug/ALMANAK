@@ -8,6 +8,7 @@ import {
   Camera,
   CheckCircle2,
   ChevronRight,
+  Clock,
   Compass,
   Cpu,
   Eye,
@@ -25,7 +26,9 @@ import {
   MapPin,
   Megaphone,
   MessageSquare,
+  Pencil,
   PlusCircle,
+  RefreshCw,
   Search,
   Send,
   Shield,
@@ -36,6 +39,7 @@ import {
   Tv,
   User,
   UserPlus,
+  XCircle,
 } from 'lucide-react';
 import { AdminDashboardView } from '@/components/campus/AdminDashboardView';
 import {
@@ -285,7 +289,7 @@ export function App() {
         });
       }
     } catch {
-      setBooksError('Unable to reach live Supabase catalogue; showing verified local archive.');
+      setBooksError('Unable to reach live Supabase listings; showing cached student listings.');
     } finally {
       setIsBooksLoading(false);
     }
@@ -382,7 +386,7 @@ export function App() {
     showToast('Signed out of ALMANAK');
   };
 
-  // Book status update (Admin)
+  // Book listing review status update (Admin supervision)
   const handleUpdateBookStatus = async (
     id: string,
     status: 'Approved' | 'Rejected',
@@ -396,7 +400,7 @@ export function App() {
               ...b,
               status,
               adminNotes: notes || b.adminNotes,
-              reviewedBy: currentUser?.name || 'Campus Librarian',
+              reviewedBy: currentUser?.name || 'ALMANAK Admin',
             }
           : b
       )
@@ -404,27 +408,66 @@ export function App() {
     if (targetBook?.studentEmail) {
       pushNotification({
         targetEmail: targetBook.studentEmail,
-        title: `Submission ${status}: ${targetBook.title}`,
+        title: `Listing ${status}: ${targetBook.title}`,
         message:
           status === 'Approved'
-            ? 'Your volume passed librarian audit and is now live in the campus catalogue!'
-            : `Audit remark: ${notes || 'Please re-upload a clearer cover photo.'}`,
+            ? 'Your book listing was approved by an admin and is now visible to fellow students on campus!'
+            : `Admin review note: ${notes || 'Please upload a clearer cover photo and verify details.'}`,
         type: 'approval',
       });
     }
-    showToast(`Volume marked as ${status}`);
+    showToast(`Listing marked as ${status}`);
     supabaseService.updateBookStatus(id, status, notes).catch(() => {});
   };
 
-  // Student submits a borrow / swap request
+  // Remove a book listing (Owner or Admin)
+  const handleDeleteBook = (id: string) => {
+    setBooks((prev) => prev.filter((b) => b.id !== id));
+    supabaseService.deleteBook(id).catch(() => {});
+    showToast('Book listing removed');
+  };
+
+  // Edit a student's own book listing
+  const handleUpdateMyBook = (
+    id: string,
+    updates: Partial<Pick<BookItem, 'title' | 'author' | 'genre' | 'condition' | 'availability' | 'pickupZone' | 'lendingMode' | 'description'>>
+  ) => {
+    setBooks((prev) =>
+      prev.map((b) =>
+        b.id === id
+          ? {
+              ...b,
+              ...updates,
+              category: updates.genre || b.category,
+              borrowAvailable:
+                updates.lendingMode !== undefined
+                  ? updates.lendingMode !== 'Exchange Only' && updates.lendingMode !== 'Permanent Swap'
+                  : b.borrowAvailable,
+              exchangeAvailable:
+                updates.lendingMode !== undefined
+                  ? updates.lendingMode !== 'Borrow Only'
+                  : b.exchangeAvailable,
+            }
+          : b
+      )
+    );
+    supabaseService.updateBookListing(id, updates).catch(() => {});
+    showToast('Book listing updated');
+  };
+
+  // Student submits a borrow / exchange request
   const handleCreateExchangeRequest = (payload: {
     book: BookItem;
     pickupZone: string;
     preferredSlot: string;
     exchangeType: 'Borrow' | 'Book Swap';
+    offeredBookTitle?: string;
     note: string;
   }) => {
     if (!currentUser) return;
+    const today = new Date().toISOString().split('T')[0];
+    const due = new Date();
+    due.setDate(due.getDate() + 14);
     const req: ExchangeRequest = {
       id: `REQ-${Math.floor(100 + Math.random() * 900)}`,
       bookId: payload.book.id,
@@ -438,25 +481,27 @@ export function App() {
       pickupZone: payload.pickupZone,
       preferredSlot: payload.preferredSlot,
       exchangeType: payload.exchangeType,
+      offeredBookTitle: payload.offeredBookTitle,
       note: payload.note,
       status: 'Pending',
-      createdAt: new Date().toISOString().split('T')[0],
+      dueDate: payload.exchangeType === 'Borrow' ? due.toISOString().split('T')[0] : undefined,
+      createdAt: today,
     };
 
     setExchanges((prev) => [req, ...prev]);
     pushNotification({
       targetEmail: req.ownerEmail,
-      title: `New Request for "${req.bookTitle}"`,
-      message: `${currentUser.name} requested a ${req.exchangeType} at ${req.pickupZone}.`,
+      title: `New ${req.exchangeType === 'Borrow' ? 'Borrowing' : 'Exchange'} Request: "${req.bookTitle}"`,
+      message: `${currentUser.name} sent a ${req.exchangeType === 'Borrow' ? 'borrowing request' : 'book exchange proposal'} for ${req.pickupZone}.`,
       type: 'exchange',
     });
     pushNotification({
       targetEmail: 'ADMIN',
-      title: `Handover Request ${req.id}`,
-      message: `${currentUser.name} requested "${req.bookTitle}". Ready for PIN issuance.`,
+      title: `New Request ${req.id}`,
+      message: `${currentUser.name} requested "${req.bookTitle}" from ${req.ownerName}.`,
       type: 'exchange',
     });
-    showToast('Request sent to scholar & librarian desk!');
+    showToast('Request sent! Track its status in My Books & Requests.');
   };
 
   // Issue 4-digit Pickup PIN (Owner or Admin)
@@ -474,11 +519,11 @@ export function App() {
     );
     pushNotification({
       targetEmail: req.requesterEmail,
-      title: `Pickup PIN #${pin} Issued!`,
-      message: `Collect "${req.bookTitle}" at ${req.pickupZone} (${req.preferredSlot}).`,
+      title: `Request Approved — PIN #${pin}`,
+      message: `Meet ${req.ownerName} at ${req.pickupZone} (${req.preferredSlot}) to complete your ${req.exchangeType === 'Borrow' ? 'borrowing' : 'exchange'}.`,
       type: 'exchange',
     });
-    showToast(`Pickup PIN #${pin} issued for ${req.bookTitle}`);
+    showToast(`Approved with handover PIN #${pin}`);
   };
 
   // Complete Handover with PIN check
@@ -486,7 +531,7 @@ export function App() {
     const req = exchanges.find((r) => r.id === requestId);
     if (!req) return;
     if (enteredPin && enteredPin.trim() !== '' && enteredPin.trim() !== req.pickupPin) {
-      showToast('PIN does not match! Check the student’s 4-digit handover PIN.');
+      showToast('PIN does not match. Please verify the 4-digit handover PIN.');
       return;
     }
 
@@ -514,11 +559,34 @@ export function App() {
     setReadingProgress((prev) => ({ ...prev, [req.bookId]: 10 }));
     pushNotification({
       targetEmail: req.requesterEmail,
-      title: `Handover Completed: ${req.bookTitle}`,
-      message: 'Volume added to your "Currently Reading" shelf. Enjoy reading!',
+      title: `Handover Confirmed: ${req.bookTitle}`,
+      message:
+        req.exchangeType === 'Borrow'
+          ? 'Enjoy reading! Coordinate the return directly with the book owner when finished.'
+          : 'Your book exchange is complete. Added to My Activity!',
       type: 'exchange',
     });
-    showToast(`Handover completed for ${req.bookTitle}!`);
+    showToast(`Handover completed for ${req.bookTitle}`);
+  };
+
+  // Mark a borrowed book returned to owner
+  const handleMarkBorrowReturned = (requestId: string) => {
+    const req = exchanges.find((r) => r.id === requestId);
+    if (!req) return;
+    const today = new Date().toISOString().split('T')[0];
+    setExchanges((prev) =>
+      prev.map((r) => (r.id === requestId ? { ...r, returnedAt: today } : r))
+    );
+    setBooks((prev) =>
+      prev.map((b) => (b.id === req.bookId ? { ...b, availability: 'Available' } : b))
+    );
+    pushNotification({
+      targetEmail: req.ownerEmail,
+      title: `Book Returned: ${req.bookTitle}`,
+      message: `${req.requesterName} returned your book. Your listing is marked Available again.`,
+      type: 'exchange',
+    });
+    showToast('Marked returned to owner and listing restored to Available');
   };
 
   const handleDeclineRequest = (requestId: string) => {
@@ -537,11 +605,11 @@ export function App() {
       pushNotification({
         targetEmail: req.requesterEmail,
         title: `Request Declined: ${req.bookTitle}`,
-        message: 'Check Explore or post a Campus Bounty for another copy.',
+        message: 'Check Discover Books for other student-listed copies or post a wanted book request.',
         type: 'exchange',
       });
     }
-    showToast('Request declined');
+    showToast('Request rejected');
   };
 
   const isDarkTheme =
@@ -602,8 +670,8 @@ export function App() {
                 <h1 className="text-2xl sm:text-3xl font-serif font-extrabold tracking-wider">ALMANAK</h1>
                 <p className="text-xs font-sans tracking-[0.14em] uppercase font-bold text-[#4A3B31]">
                   {currentUser.role === 'admin'
-                    ? 'Librarian Archive Desk'
-                    : 'Keeping Stories in Circulation.'}
+                    ? 'Platform Admin Supervision'
+                    : 'Campus Book Exchange'}
                 </p>
               </div>
             </div>
@@ -619,10 +687,10 @@ export function App() {
               {currentUser.role === 'student' ? (
                 <>
                   {[
-                    { id: 'home', label: 'Catalogue', icon: Grid },
-                    { id: 'explore', label: 'Explore & Bounties', icon: Compass },
-                    { id: 'shelf', label: 'My Shelf', icon: BookMarked },
-                    { id: 'salon', label: 'Reading Salon', icon: MessageSquare },
+                    { id: 'home', label: 'Discover', icon: Grid },
+                    { id: 'explore', label: 'Browse & Requests', icon: Compass },
+                    { id: 'shelf', label: 'My Books & Requests', icon: BookMarked },
+                    { id: 'salon', label: 'Community', icon: MessageSquare },
                   ].map((tab) => {
                     const Icon = tab.icon;
                     return (
@@ -644,7 +712,7 @@ export function App() {
               ) : (
                 <button className="px-5 py-2.5 rounded-full text-sm font-sans font-bold bg-[#3E2723] text-[#F5F2EC] shadow-md flex items-center space-x-2">
                   <ShieldCheck className="w-4 h-4 text-[#C19A6B]" />
-                  <span>Admin Archive & Handover Desk</span>
+                  <span>Admin Supervision Console</span>
                 </button>
               )}
             </nav>
@@ -660,10 +728,10 @@ export function App() {
                         ? 'bg-white/10 text-white border-white/20 hover:bg-white/20'
                         : 'bg-amber-950/10 text-[#3E2723] border-[#8C6D53]/40 hover:bg-amber-950/20'
                     }`}
-                    title="Campus Book Concierge"
+                    title="Campus Book Finder"
                   >
                     <Sparkles className="w-4 h-4 text-[#C19A6B]" />
-                    <span className="hidden xl:inline">Concierge</span>
+                    <span className="hidden xl:inline">Book Finder</span>
                   </button>
 
                   <button
@@ -674,7 +742,7 @@ export function App() {
                     className="px-4 py-2.5 rounded-2xl text-sm font-sans font-bold shadow-md hover:shadow-lg transition-all flex items-center space-x-1.5 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC]"
                   >
                     <PlusCircle className="w-4 h-4 text-[#C19A6B]" />
-                    <span className="hidden sm:inline">Share a Book</span>
+                    <span className="hidden sm:inline">List a Book</span>
                   </button>
                 </>
               )}
@@ -749,8 +817,8 @@ export function App() {
                   </div>
                   <div className="text-xs text-[#4A3B31] uppercase font-mono tracking-wider font-bold">
                     {currentUser.role === 'admin'
-                      ? 'Librarian'
-                      : activeScholar?.studentId || currentUser.studentId || 'Scholar'}
+                      ? 'Platform Admin'
+                      : activeScholar?.studentId || currentUser.studentId || 'Student'}
                   </div>
                 </div>
                 <button
@@ -860,11 +928,11 @@ export function App() {
               setBounties((prev) => [newBounty, ...prev]);
               pushNotification({
                 targetEmail: 'ALL',
-                title: `Campus Bounty: ${newBounty.title}`,
-                message: `${currentUser.name} is looking for this volume (${newBounty.semesterOrDept}).`,
+                title: `Wanted Book Request: ${newBounty.title}`,
+                message: `${currentUser.name} is looking for a student copy (${newBounty.semesterOrDept}).`,
                 type: 'bounty',
               });
-              showToast('Book Bounty posted to Campus Wanted Board!');
+              showToast('Wanted book request posted to the campus community!');
             }}
             onFulfillBounty={(bounty) => {
               setPrefillBounty(bounty);
@@ -882,21 +950,18 @@ export function App() {
             readingProgress={readingProgress}
             toggleWishlist={toggleWishlist}
             onInspectBook={(book) => setInspectBook(book)}
+            onNavigateShare={() => {
+              setPrefillBounty(null);
+              setCurrentView('share');
+            }}
             onApproveIncoming={handleApprovePickup}
             onDeclineIncoming={handleDeclineRequest}
-            onDeleteMyBook={(bookId) => {
-              setBooks((prev) => prev.filter((b) => b.id !== bookId));
-              showToast('Listing removed from your shelf');
-            }}
+            onUpdateMyBook={handleUpdateMyBook}
+            onDeleteMyBook={handleDeleteBook}
             onUpdateProgress={(bookId, pct) =>
               setReadingProgress((prev) => ({ ...prev, [bookId]: pct }))
             }
-            onReturnToPool={(bookId) => {
-              setBooks((prev) =>
-                prev.map((b) => (b.id === bookId ? { ...b, availability: 'Available' } : b))
-              );
-              showToast('Marked finished & available for the next scholar!');
-            }}
+            onMarkReturned={handleMarkBorrowReturned}
           />
         )}
 
@@ -907,7 +972,7 @@ export function App() {
             announcements={announcements}
             onAddPost={(post) => {
               setSalonPosts((prev) => [post, ...prev]);
-              showToast('Published to Reading Salon');
+              showToast('Posted to Campus Community');
             }}
             onToggleLike={(postId) => {
               setSalonPosts((prev) =>
@@ -955,7 +1020,7 @@ export function App() {
                     : p
                 )
               );
-              showToast('Study Circle RSVP updated!');
+              showToast('Meetup RSVP updated');
             }}
           />
         )}
@@ -986,13 +1051,13 @@ export function App() {
               }
               pushNotification({
                 targetEmail: 'ADMIN',
-                title: `New Submission: ${newBook.title}`,
-                message: `${currentUser.name} uploaded a cover for condition audit.`,
+                title: `New Listing: ${newBook.title}`,
+                message: `${currentUser.name} listed a book for admin review.`,
                 type: 'approval',
               });
               setPrefillBounty(null);
               setCurrentView('shelf');
-              showToast('Submitted! Your book is now in Pending Review on My Shelf.');
+              showToast('Submitted! Track your listing status in My Books.');
             }}
           />
         )}
@@ -1006,9 +1071,11 @@ export function App() {
             announcements={announcements}
             bounties={bounties}
             onUpdateBookStatus={handleUpdateBookStatus}
+            onDeleteBook={handleDeleteBook}
             onInspectOriginal={(book) => setAdminInspectBook(book)}
             onApprovePickup={handleApprovePickup}
             onCompleteHandover={handleCompleteHandover}
+            onMarkBorrowReturned={handleMarkBorrowReturned}
             onDeclineRequest={handleDeclineRequest}
             onToggleVerifyScholar={(scholarId) => {
               setScholars((prev) =>
@@ -1016,7 +1083,7 @@ export function App() {
                   s.id === scholarId ? { ...s, verified: !s.verified } : s
                 )
               );
-              showToast('Scholar campus verification updated');
+              showToast('Student verification status updated');
             }}
             onToggleDbStudentAccess={async (email, nextActive) => {
               const ok = await authService.adminSetStudentAccess(email, nextActive);
@@ -1028,8 +1095,8 @@ export function App() {
                 );
                 showToast(
                   nextActive
-                    ? `Student access restored for ${email}`
-                    : `Student access revoked for ${email}`
+                    ? `Platform access restored for ${email}`
+                    : `Platform access revoked for ${email}`
                 );
               } else {
                 showToast('Could not update student access. Check admin authorization.');
@@ -1046,7 +1113,7 @@ export function App() {
                 },
                 ...prev,
               ]);
-              showToast(`${scholar.name} added to Campus Registry`);
+              showToast(`${scholar.name} added to Student Management`);
             }}
             onPublishAnnouncement={(ann) => {
               const newAnn: CampusAnnouncement = {
@@ -1062,7 +1129,7 @@ export function App() {
                 message: `${newAnn.category} at ${newAnn.location}`,
                 type: 'announcement',
               });
-              showToast('Campus notice published live to students!');
+              showToast('Campus community update published!');
             }}
             onTogglePinAnnouncement={(id) =>
               setAnnouncements((prev) =>
@@ -1071,11 +1138,11 @@ export function App() {
             }
             onDeleteAnnouncement={(id) => {
               setAnnouncements((prev) => prev.filter((a) => a.id !== id));
-              showToast('Notice removed');
+              showToast('Update removed');
             }}
             onDeleteBounty={(id) => {
               setBounties((prev) => prev.filter((b) => b.id !== id));
-              showToast('Bounty removed');
+              showToast('Wanted request removed');
             }}
           />
         )}
@@ -1085,10 +1152,10 @@ export function App() {
       {currentUser?.role === 'student' && (
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FAF6ED]/95 backdrop-blur-md border-t border-[#C8BCAB] px-2 py-2 flex items-center justify-around font-sans text-[#1E1410]">
           {[
-            { id: 'home', label: 'Catalogue', icon: Grid },
-            { id: 'explore', label: 'Explore', icon: Compass },
-            { id: 'shelf', label: 'Shelf', icon: BookMarked },
-            { id: 'salon', label: 'Salon', icon: MessageSquare },
+            { id: 'home', label: 'Discover', icon: Grid },
+            { id: 'explore', label: 'Browse', icon: Compass },
+            { id: 'shelf', label: 'My Books', icon: BookMarked },
+            { id: 'salon', label: 'Community', icon: MessageSquare },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = currentView === tab.id;
@@ -1118,13 +1185,13 @@ export function App() {
       >
         <div className="flex items-center justify-center space-x-2 font-serif text-base font-extrabold tracking-widest">
           <BookOpen className="w-4 h-4 text-[#8C6D53]" />
-          <span>ALMANAK CAMPUS LITERARY ARCHIVE</span>
+          <span>ALMANAK • CAMPUS BOOK EXCHANGE</span>
         </div>
         <p className="italic font-medium text-[#4A3B31]">
-          Every Book Deserves Another Reader. Keeping Stories in Circulation across Campus.
+          Read. Share. Exchange. Repeat. Student-to-student book borrowing and exchange across campus.
         </p>
         <p className="text-xs text-[#4A3B31] font-mono font-bold">
-          © 2026 ALMANAK • Physical condition audited by campus librarians
+          © 2026 ALMANAK • Peer-to-Peer Campus Book Exchange • Supervised by Platform Admin
         </p>
       </footer>
 
@@ -1178,68 +1245,157 @@ function WelcomeView({
   liveStats: { approvedBooks: number; verifiedScholars: number; completedExchanges: number };
 }) {
   return (
-    <div className="max-w-4xl mx-auto py-12 md:py-16 text-center space-y-12 font-sans">
-      <div className="space-y-4">
+    <div className="max-w-5xl mx-auto py-10 md:py-14 space-y-14 font-sans">
+      <div className="text-center space-y-5">
         <div className="w-24 h-24 bg-[#3E2723] text-[#F5F2EC] rounded-3xl mx-auto flex items-center justify-center shadow-2xl border-2 border-[#8C6D53]">
           <BookOpen className="w-12 h-12 text-[#C19A6B]" />
         </div>
         <div>
           <span className="inline-block px-4 py-1.5 bg-[#8C6D53]/20 text-[#2C1810] rounded-full text-xs sm:text-sm font-bold uppercase tracking-[0.2em] border border-[#8C6D53]/40">
-            Dark Academia Campus Library
+            Campus Book Exchange • Read. Share. Exchange. Repeat.
           </span>
         </div>
         <h1 className="text-5xl md:text-7xl font-serif font-extrabold tracking-tight text-[#1E1410]">
           ALMANAK
         </h1>
-        <p className="text-lg sm:text-xl text-[#31261E] font-editorial italic max-w-xl mx-auto leading-relaxed">
-          “Keeping Stories in Circulation.” Share rare volumes, textbooks, and novels within our verified scholarly community.
+        <p className="text-xl sm:text-2xl font-serif font-bold text-[#2C1810] max-w-2xl mx-auto">
+          Your next favourite book might be sitting on another student&apos;s shelf.
+        </p>
+        <p className="text-base sm:text-lg text-[#31261E] max-w-2xl mx-auto leading-relaxed">
+          Discover books shared by your campus community. Borrow, exchange and pass on stories, knowledge and ideas.
         </p>
       </div>
 
       {/* Portal Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
         <div
           onClick={onSelectStudentLogin}
-          className="border-2 border-[#8C6D53]/50 hover:border-[#3E2723] bg-[#EFE8DC] p-8 rounded-[2.5rem] cursor-pointer transition-all space-y-4 shadow-xl group hover:-translate-y-1"
+          className="border-2 border-[#8C6D53]/50 hover:border-[#3E2723] bg-[#EFE8DC] p-8 rounded-[2.5rem] cursor-pointer transition-all space-y-4 shadow-xl group hover:-translate-y-1 text-center"
         >
           <div className="w-14 h-14 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-md">
             <User className="w-7 h-7" />
           </div>
           <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#1E1410]">Student Portal</h3>
           <p className="text-sm sm:text-base text-[#31261E] leading-relaxed font-medium">
-            Browse genres, post book bounties, share editions, and exchange verified volumes with classmates.
+            Discover books listed by fellow students, share books you own, request to borrow, or propose book-for-book exchanges.
           </p>
           <div className="text-sm font-bold text-[#2C1810] flex items-center justify-center space-x-1.5 pt-2">
-            <span>Enter as Student</span>
+            <span>Enter Student Portal</span>
             <ArrowRight className="w-4 h-4" />
           </div>
         </div>
 
         <div
           onClick={onSelectAdminLogin}
-          className="border-2 border-[#8C6D53]/50 hover:border-[#3E2723] bg-[#EFE8DC] p-8 rounded-[2.5rem] cursor-pointer transition-all space-y-4 shadow-xl group hover:-translate-y-1"
+          className="border-2 border-[#8C6D53]/50 hover:border-[#3E2723] bg-[#EFE8DC] p-8 rounded-[2.5rem] cursor-pointer transition-all space-y-4 shadow-xl group hover:-translate-y-1 text-center"
         >
           <div className="w-14 h-14 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-md">
             <Shield className="w-7 h-7" />
           </div>
           <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#1E1410]">Admin Portal</h3>
           <p className="text-sm sm:text-base text-[#31261E] leading-relaxed font-medium">
-            Audit uploaded covers, verify handover PINs at the library desk, publish campus notices, and verify scholars.
+            Supervise student listings, review and process borrowing and exchange requests, monitor active handovers, and manage student access.
           </p>
           <div className="text-sm font-bold text-[#2C1810] flex items-center justify-center space-x-1.5 pt-2">
-            <span>Enter as Librarian</span>
+            <span>Enter Admin Console</span>
             <ArrowRight className="w-4 h-4" />
           </div>
         </div>
       </div>
 
       {/* Live Campus Pulse */}
-      <div className="inline-flex flex-wrap items-center justify-center gap-4 px-6 py-3 rounded-full bg-[#EFE8DC]/80 border border-[#8C6D53]/35 text-sm font-bold text-[#2C1810]">
-        <span>{liveStats.approvedBooks} Verified Volumes</span>
-        <span className="opacity-40">•</span>
-        <span>{liveStats.verifiedScholars} Verified Scholars</span>
-        <span className="opacity-40">•</span>
-        <span>{liveStats.completedExchanges} Completed Handovers</span>
+      <div className="text-center">
+        <div className="inline-flex flex-wrap items-center justify-center gap-4 px-6 py-3 rounded-full bg-[#EFE8DC]/80 border border-[#8C6D53]/35 text-sm font-bold text-[#2C1810]">
+          <span>{liveStats.approvedBooks} Books Shared on Campus</span>
+          <span className="opacity-40">•</span>
+          <span>{liveStats.verifiedScholars} Registered Students</span>
+          <span className="opacity-40">•</span>
+          <span>{liveStats.completedExchanges} Completed Exchanges</span>
+        </div>
+      </div>
+
+      {/* How Peer-to-Peer Book Exchange Works */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-left">
+        {[
+          {
+            title: 'Discover Around Campus',
+            body: 'Browse textbooks, novels, manga, and light novels listed directly by students in your college.',
+          },
+          {
+            title: 'Share Books You Own',
+            body: 'List books sitting on your shelf with real photos, condition notes, and your preferred meetup spot.',
+          },
+          {
+            title: 'Borrow From Peers',
+            body: 'Submit a borrowing request, get approval, and coordinate return directly with the book owner.',
+          },
+          {
+            title: 'Exchange With Readers',
+            body: 'Propose a book-for-book swap with another student and complete the handover with a 4-digit PIN.',
+          },
+          {
+            title: 'Campus Reading Community',
+            body: 'Post wanted book requests, share reviews, and organize reading circles with fellow students.',
+          },
+        ].map((item) => (
+          <div
+            key={item.title}
+            className="bg-white border-2 border-[#8C6D53]/35 rounded-3xl p-5 shadow-sm space-y-2"
+          >
+            <h4 className="font-serif text-lg font-extrabold text-[#1E1410]">{item.title}</h4>
+            <p className="text-xs sm:text-sm text-[#4A3B31] leading-relaxed font-medium">
+              {item.body}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* About, FAQs & Community Guidelines */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-left">
+        <div className="bg-white border-2 border-[#8C6D53]/35 rounded-3xl p-7 space-y-4 shadow-sm">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
+            About &amp; Frequently Asked Questions
+          </span>
+          <h3 className="text-2xl font-serif font-extrabold text-[#1E1410]">
+            How ALMANAK Works
+          </h3>
+          <div className="space-y-3 text-sm text-[#31261E]">
+            <div>
+              <p className="font-bold text-[#1E1410]">What is the difference between borrowing and exchanging?</p>
+              <p className="text-[#4A3B31]">
+                <strong>Borrowing</strong> lets you read another student&apos;s book for an agreed period and coordinate its return with the owner. <strong>Exchanging</strong> lets two students swap books they own permanently or for the semester.
+              </p>
+            </div>
+            <div>
+              <p className="font-bold text-[#1E1410]">Who approves requests and listings?</p>
+              <p className="text-[#4A3B31]">
+                Book owners can accept incoming requests for their books, and platform admins supervise listings and process requests to keep campus handovers safe and transparent.
+              </p>
+            </div>
+            <div>
+              <p className="font-bold text-[#1E1410]">Where do students meet for pickup and return?</p>
+              <p className="text-[#4A3B31]">
+                Every listing specifies a campus meetup spot (such as Block A Courtyard or Main Academic Block Atrium) and uses a 4-digit handover PIN once approved.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-[#EFE8DC] border-2 border-[#8C6D53]/40 rounded-3xl p-7 space-y-4 shadow-sm">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
+            Community Guidelines
+          </span>
+          <h3 className="text-2xl font-serif font-extrabold text-[#1E1410]">
+            Student Exchange Expectations
+          </h3>
+          <ul className="space-y-2.5 text-sm text-[#31261E] font-medium">
+            <li>• List only real books you personally own and accurately describe any wear, highlights, or notes.</li>
+            <li>• Submit a borrowing or exchange request through ALMANAK and track updates in <strong>My Books &amp; Requests</strong>.</li>
+            <li>• Confirm handovers with the 4-digit PIN only after inspecting the book at your campus meetup spot.</li>
+            <li>• Coordinate returns directly with the book owner on time and in the same physical condition.</li>
+            <li>• Report misleading or inappropriate listings so platform admins can review and remove them.</li>
+          </ul>
+        </div>
       </div>
     </div>
   );
@@ -1716,10 +1872,10 @@ function AdminLoginView({
             <Shield className="w-6 h-6" />
           </div>
           <h2 className="text-3xl font-serif font-extrabold">
-            {mode === 'login' ? 'Admin Archive Login' : 'Admin Password Reset'}
+            {mode === 'login' ? 'Admin Supervision Login' : 'Admin Password Reset'}
           </h2>
           <p className="text-sm text-[#4A3B31] font-medium">
-            Restricted strictly to authorized campus administrators.
+            Restricted strictly to authorized ALMANAK platform administrators.
           </p>
         </div>
 
@@ -1942,24 +2098,24 @@ function HomeView({
           </div>
           <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight leading-[1.15]">
             {selectedGenre === 'Mystery/Thriller'
-              ? 'Unravel chilling secrets and gripping suspense.'
+              ? 'Pass along gripping mysteries across your campus.'
               : selectedGenre === 'Anime'
-              ? 'Immerse yourself in legendary animation worlds.'
+              ? 'Share anime light novels and guides with fellow fans.'
               : selectedGenre === 'Manga'
-              ? 'Experience authentic tankobon stories.'
+              ? 'Swap manga volumes with readers on campus.'
               : selectedGenre === 'Academic'
-              ? 'Master your semester with verified coursework.'
-              : 'Give your books a second chapter on campus.'}
+              ? 'Borrow textbooks and course guides from fellow students.'
+              : "Your next favourite book might be sitting on another student's shelf."}
           </h2>
-          <p className="text-sm md:text-base leading-relaxed opacity-95 italic font-medium">
-            Every volume is inspected by campus librarians and staged at verified KSIT pickup zones for peer-to-peer borrowing and swapping.
+          <p className="text-sm md:text-base leading-relaxed opacity-95 font-medium">
+            Discover books shared by your campus community. Borrow, exchange and pass on stories, knowledge and ideas.
           </p>
           <div className="pt-1">
             <button
               onClick={onNavigateShare}
-              className="bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] px-6 py-3.5 rounded-2xl text-xs font-bold shadow-lg transition-all flex items-center space-x-2 uppercase tracking-wider"
+              className="bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] px-6 py-3.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg transition-all flex items-center space-x-2 uppercase tracking-wider"
             >
-              <span>Share Your Book</span>
+              <span>List a Book You Own</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -2024,11 +2180,13 @@ function HomeView({
       >
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="text-xl font-extrabold tracking-tight">
-              {selectedGenre === 'All' ? 'Campus Catalogue' : `${selectedGenre} Collection`}
+            <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+              {selectedGenre === 'All'
+                ? 'Books Shared by Campus Students'
+                : `${selectedGenre === 'Mystery/Thriller' ? 'Mystery / Thriller' : selectedGenre} Shared by Students`}
             </h3>
-            <p className="text-xs opacity-80 italic font-semibold">
-              Librarian-verified volumes ready for on-campus pickup.
+            <p className="text-xs sm:text-sm opacity-85 font-semibold">
+              Student-owned books available to borrow or exchange across campus meetup spots.
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -2064,15 +2222,26 @@ function HomeView({
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto bg-[#3E2723] text-[#C19A6B]">
               <BookOpen className="w-8 h-8" />
             </div>
-            <h3 className="text-lg font-extrabold">No volumes match that filter</h3>
-            <p className="text-xs italic font-semibold opacity-80">
-              Try another search term, or post a Book Bounty in Explore!
+            <h3 className="text-lg font-extrabold">
+              {approvedBooks.length === 0
+                ? 'No books have been shared by your campus community yet. Be the first to list one!'
+                : 'No student-listed books match your search'}
+            </h3>
+            <p className="text-xs sm:text-sm font-medium opacity-85">
+              {approvedBooks.length === 0
+                ? 'Click "List a Book You Own" above to share a title from your bookshelf.'
+                : 'Try another title, author, ISBN, or post a wanted book request in Browse & Requests.'}
             </p>
           </div>
         ) : (
           <div className="columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6 space-y-6">
             {filteredBooks.map((book) => {
               const isWishlisted = wishlist.includes(book.id);
+              const canBorrow =
+                book.borrowAvailable ??
+                (book.lendingMode !== 'Exchange Only' && book.lendingMode !== 'Permanent Swap');
+              const canExchange =
+                book.exchangeAvailable ?? book.lendingMode !== 'Borrow Only';
               return (
                 <div
                   key={book.id}
@@ -2107,6 +2276,7 @@ function HomeView({
                     <button
                       onClick={(e) => toggleWishlist(book.id, e)}
                       className="absolute top-3 right-3 p-2 rounded-xl bg-white/95 text-black shadow-md transition-all"
+                      title={isWishlisted ? 'Remove from Saved Books' : 'Save Book'}
                     >
                       <Heart
                         className={`w-4 h-4 ${
@@ -2117,9 +2287,15 @@ function HomeView({
                   </div>
 
                   <div className="p-4 space-y-2">
-                    <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider opacity-80">
-                      <span>{book.lendingMode || 'Semester Loan'}</span>
-                      <span className="text-[#C19A6B]">{book.genre}</span>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wider opacity-85">
+                      <span className="truncate">
+                        {canBorrow && canExchange
+                          ? 'Borrow / Exchange'
+                          : canBorrow
+                          ? 'Borrow Only'
+                          : 'Exchange Only'}
+                      </span>
+                      <span className="text-[#C19A6B] shrink-0">{book.genre}</span>
                     </div>
                     <div>
                       <h3 className="text-base font-black group-hover:text-[#C19A6B] transition-colors line-clamp-1">
@@ -2128,23 +2304,24 @@ function HomeView({
                       <p className="text-xs sm:text-sm line-clamp-1 font-medium opacity-85">
                         by {book.author}
                       </p>
-                      {(book.publishedDate || book.isbn) && (
-                        <p className="text-[11px] opacity-70 truncate mt-0.5 font-mono">
-                          {[book.publishedDate, book.isbn ? `ISBN ${book.isbn}` : null]
-                            .filter(Boolean)
-                            .join(' • ')}
+                      <p className="text-xs opacity-75 truncate mt-0.5">
+                        Owner: {book.student}
+                      </p>
+                      {book.pickupZone && (
+                        <p className="text-[11px] opacity-70 truncate">
+                          Meetup: {book.pickupZone}
                         </p>
                       )}
                     </div>
-                    <div className="pt-2 border-t border-current/15 flex items-center justify-between text-[11px]">
+                    <div className="pt-2 border-t border-current/15 flex items-center justify-between text-xs">
                       <span
-                        className="px-2 py-0.5 rounded-lg truncate max-w-[140px] font-bold bg-[#C19A6B]/15 text-[10px]"
+                        className="px-2.5 py-0.5 rounded-lg truncate max-w-[140px] font-bold bg-[#C19A6B]/15 text-[11px]"
                         title={book.condition}
                       >
                         {book.condition}
                       </span>
-                      <span className="font-extrabold flex items-center space-x-0.5">
-                        <span>Inspect</span>
+                      <span className="font-extrabold flex items-center space-x-0.5 shrink-0">
+                        <span>View Details</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </span>
                     </div>
@@ -2230,11 +2407,11 @@ function ExploreView({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3E2723]">
-            Campus Discovery & Peer Requests
+            Student-to-Student Discovery &amp; Requests
           </span>
-          <h2 className="text-4xl font-extrabold">Explore & Book Bounties</h2>
-          <p className="text-sm opacity-85 italic font-medium">
-            Filter every verified volume on campus or request a textbook you need for upcoming classes.
+          <h2 className="text-4xl font-extrabold">Browse Books &amp; Wanted Requests</h2>
+          <p className="text-sm opacity-85 font-medium mt-1">
+            Discover books listed by fellow students on campus, or post a wanted request if you need a title nobody has shared yet.
           </p>
         </div>
 
@@ -2245,7 +2422,7 @@ function ExploreView({
               subTab === 'catalog' ? 'bg-[#3E2723] text-[#F5F2EC] shadow' : 'opacity-75'
             }`}
           >
-            Full Archive ({approvedBooks.length})
+            All Student Listings ({approvedBooks.length})
           </button>
           <button
             onClick={() => setSubTab('bounties')}
@@ -2253,7 +2430,7 @@ function ExploreView({
               subTab === 'bounties' ? 'bg-[#3E2723] text-[#F5F2EC] shadow' : 'opacity-75'
             }`}
           >
-            Wanted Bounties ({bounties.filter((b) => b.status === 'Open').length})
+            Wanted Requests ({bounties.filter((b) => b.status === 'Open').length})
           </button>
         </div>
       </div>
@@ -2266,7 +2443,7 @@ function ExploreView({
               <Search className="absolute left-3.5 top-3 w-4 h-4 opacity-55" />
               <input
                 type="text"
-                placeholder="Search title, author, ISBN, subject, zone..."
+                placeholder="Search title, author, ISBN, subject, meetup spot..."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl pl-10 pr-3 py-2 text-xs font-semibold"
@@ -2289,86 +2466,128 @@ function ExploreView({
               className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
             >
               <option value="All">All Availability</option>
-              <option value="Available">Available Now</option>
-              <option value="Reserved">Reserved</option>
-              <option value="Exchanged">Exchanged</option>
+              <option value="Available">Available to Request</option>
+              <option value="Reserved">Reserved (Handover Scheduled)</option>
+              <option value="Exchanged">Currently Borrowed / Exchanged</option>
             </select>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'newest' | 'title')}
               className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
             >
-              <option value="newest">Sort: Newest Added</option>
+              <option value="newest">Sort: Newest Listed</option>
               <option value="title">Sort: Title (A–Z)</option>
             </select>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {approvedBooks.map((book) => {
-              const isWishlisted = wishlist.includes(book.id);
-              return (
-                <div
-                  key={book.id}
-                  onClick={() => onInspectBook(book)}
-                  className="bg-white border-2 border-[#8C6D53]/40 rounded-[2rem] overflow-hidden shadow-md hover:shadow-xl transition-all cursor-pointer group flex flex-col"
-                >
-                  <div className="w-full aspect-[3/4] relative overflow-hidden bg-[#2C221E]/10">
-                    <img
-                      src={book.processedImage}
-                      alt={book.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      onError={(e) => {
-                        const img = e.currentTarget;
-                        if (!img.dataset.fallbackApplied) {
-                          img.dataset.fallbackApplied = '1';
-                          img.src = COVER_FALLBACK_SVG;
-                        }
-                      }}
-                    />
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-xl bg-[#221814]/85 text-[#F5F2EC] text-[10px] font-bold">
-                      {book.availability}
-                    </span>
-                    <button
-                      onClick={(e) => toggleWishlist(book.id, e)}
-                      className="absolute top-3 right-3 p-2 rounded-xl bg-white/95 text-black shadow-md"
-                    >
-                      <Heart
-                        className={`w-4 h-4 ${
-                          isWishlisted ? 'text-[#C19A6B] fill-[#C19A6B]' : 'text-gray-700'
-                        }`}
-                      />
-                    </button>
+          {approvedBooks.length === 0 ? (
+            <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center space-y-2">
+              <h3 className="text-lg font-extrabold">
+                No books have been shared by your campus community yet. Be the first to list one!
+              </h3>
+              <p className="text-xs opacity-75">
+                Adjust your filters or use "List a Book" to share a book from your own shelf.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {approvedBooks.map((book) => {
+                const isWishlisted = wishlist.includes(book.id);
+                const canBorrow =
+                  book.borrowAvailable ??
+                  (book.lendingMode !== 'Exchange Only' && book.lendingMode !== 'Permanent Swap');
+                const canExchange =
+                  book.exchangeAvailable ?? book.lendingMode !== 'Borrow Only';
+                return (
+                  <div
+                    key={book.id}
+                    onClick={() => onInspectBook(book)}
+                    className="bg-white border-2 border-[#8C6D53]/40 rounded-[2rem] overflow-hidden shadow-md hover:shadow-xl transition-all cursor-pointer group flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="w-full aspect-[3/4] relative overflow-hidden bg-[#2C221E]/10">
+                        <img
+                          src={book.processedImage}
+                          alt={book.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (!img.dataset.fallbackApplied) {
+                              img.dataset.fallbackApplied = '1';
+                              img.src = COVER_FALLBACK_SVG;
+                            }
+                          }}
+                        />
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-xl bg-[#221814]/85 text-[#F5F2EC] text-[10px] font-bold">
+                          {book.availability}
+                        </span>
+                        <button
+                          onClick={(e) => toggleWishlist(book.id, e)}
+                          className="absolute top-3 right-3 p-2 rounded-xl bg-white/95 text-black shadow-md"
+                          title={isWishlisted ? 'Remove from Saved Books' : 'Save Book'}
+                        >
+                          <Heart
+                            className={`w-4 h-4 ${
+                              isWishlisted ? 'text-[#C19A6B] fill-[#C19A6B]' : 'text-gray-700'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                      <div className="p-4 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase text-[#3E2723]">
+                          <span className="truncate">
+                            {canBorrow && canExchange
+                              ? 'Borrow / Exchange'
+                              : canBorrow
+                              ? 'Borrow Only'
+                              : 'Exchange Only'}
+                          </span>
+                          <span className="shrink-0">{book.genre}</span>
+                        </div>
+                        <h3 className="text-sm font-extrabold line-clamp-1 group-hover:text-[#3E2723]">
+                          {book.title}
+                        </h3>
+                        <p className="text-xs opacity-80 font-medium line-clamp-1">
+                          by {book.author}
+                        </p>
+                        <p className="text-[11px] opacity-75 truncate">
+                          Owner: {book.student}
+                        </p>
+                        <p className="text-[11px] opacity-70 truncate">
+                          Meetup: {book.pickupZone || CAMPUS_PICKUP_ZONES[0]}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="px-4 pb-4 pt-2 border-t border-[#8C6D53]/20 flex items-center justify-between text-[11px]">
+                      <span className="px-2 py-0.5 rounded-lg bg-[#FAF6ED] border border-[#8C6D53]/30 font-bold truncate max-w-[130px]">
+                        {book.condition}
+                      </span>
+                      <span className="font-extrabold text-[#3E2723] flex items-center space-x-0.5 shrink-0">
+                        <span>View Details</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
                   </div>
-                  <div className="p-4 space-y-1">
-                    <span className="text-[10px] font-bold uppercase text-[#3E2723]">
-                      {book.genre} • {book.lendingMode || 'Loan'}
-                    </span>
-                    <h3 className="text-sm font-extrabold line-clamp-1">{book.title}</h3>
-                    <p className="text-xs opacity-80 italic font-medium">by {book.author}</p>
-                    <p className="text-[11px] opacity-65 truncate pt-1">
-                      Pickup: {book.pickupZone || 'Central Library'}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Post a Bounty */}
+          {/* Post a Wanted Request */}
           <form
             onSubmit={handlePostBounty}
             className="bg-white border-2 border-[#8C6D53]/45 rounded-[2rem] p-6 shadow-xl space-y-4 h-fit"
           >
             <div>
               <span className="text-[10px] font-bold uppercase tracking-widest text-[#3E2723]">
-                Campus Request Board
+                Campus Wanted Board
               </span>
-              <h3 className="text-xl font-extrabold">Post a Book Bounty</h3>
-              <p className="text-xs opacity-80 italic">
-                Can’t find a textbook or manga? Ask the 100+ scholars on campus!
+              <h3 className="text-xl font-extrabold">Request a Book from Campus</h3>
+              <p className="text-xs opacity-80">
+                Looking for a specific textbook, novel, or manga? Let fellow students know what you need!
               </p>
             </div>
             <div>
@@ -2423,11 +2642,11 @@ function ExploreView({
             </div>
             <div>
               <label className="block text-[11px] font-bold uppercase mb-1">
-                Swap Offer / Thank You
+                Exchange Offer / Thank-You Note
               </label>
               <input
                 type="text"
-                placeholder="E.g., Swap with DBMS book or Canteen coffee"
+                placeholder="E.g., Can exchange with DBMS book or return in 2 weeks"
                 value={bOffer}
                 onChange={(e) => setBOffer(e.target.value)}
                 className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-xs font-semibold"
@@ -2445,54 +2664,60 @@ function ExploreView({
               type="submit"
               className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] py-3 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md"
             >
-              Broadcast Campus Bounty
+              Post Wanted Request
             </button>
           </form>
 
-          {/* Active Bounties List */}
+          {/* Active Wanted Requests List */}
           <div className="lg:col-span-2 space-y-4">
-            {bounties.map((bounty) => (
-              <div
-                key={bounty.id}
-                className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#EFE8DC] text-[#3E2723]">
-                      {bounty.genre}
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF6ED] border border-[#8C6D53]/30">
-                      {bounty.semesterOrDept}
-                    </span>
-                    {bounty.urgent && bounty.status === 'Open' && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-950/15 text-red-900">
-                        Urgent Need
-                      </span>
-                    )}
-                    {bounty.status === 'Fulfilled' && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/15 text-emerald-900">
-                        Fulfilled ✓
-                      </span>
-                    )}
-                  </div>
-                  <h4 className="text-lg font-extrabold">{bounty.title}</h4>
-                  <p className="text-xs italic opacity-80">{bounty.authorOrSubject}</p>
-                  <p className="text-xs font-semibold text-[#3E2723]">
-                    Offer: "{bounty.rewardOffer}" • Requested by {bounty.requestedBy}
-                  </p>
-                </div>
-
-                {bounty.status === 'Open' && bounty.requesterEmail !== currentUser.email && (
-                  <button
-                    onClick={() => onFulfillBounty(bounty)}
-                    className="bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] px-5 py-3 rounded-2xl text-xs font-extrabold uppercase tracking-wider shadow-md shrink-0 flex items-center space-x-1.5"
-                  >
-                    <span>I Have This Copy</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
+            {bounties.length === 0 ? (
+              <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center text-sm opacity-80">
+                No wanted book requests posted yet. Post one using the form to ask the campus community!
               </div>
-            ))}
+            ) : (
+              bounties.map((bounty) => (
+                <div
+                  key={bounty.id}
+                  className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#EFE8DC] text-[#3E2723]">
+                        {bounty.genre}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FAF6ED] border border-[#8C6D53]/30">
+                        {bounty.semesterOrDept}
+                      </span>
+                      {bounty.urgent && bounty.status === 'Open' && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-950/15 text-red-900">
+                          Urgent Need
+                        </span>
+                      )}
+                      {bounty.status === 'Fulfilled' && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/15 text-emerald-900">
+                          Fulfilled ✓
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="text-lg font-extrabold">{bounty.title}</h4>
+                    <p className="text-xs opacity-80">{bounty.authorOrSubject}</p>
+                    <p className="text-xs font-semibold text-[#3E2723]">
+                      Offer: &ldquo;{bounty.rewardOffer}&rdquo; • Requested by {bounty.requestedBy}
+                    </p>
+                  </div>
+
+                  {bounty.status === 'Open' && bounty.requesterEmail !== currentUser.email && (
+                    <button
+                      onClick={() => onFulfillBounty(bounty)}
+                      className="bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] px-5 py-3 rounded-2xl text-xs font-extrabold uppercase tracking-wider shadow-md shrink-0 flex items-center space-x-1.5"
+                    >
+                      <span>I Have This Copy</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
@@ -2501,7 +2726,7 @@ function ExploreView({
 }
 
 /* =========================================================
-   6. MY SHELF VIEW (Shared, Requests + PINs, Wishlist, Reading)
+   6. MY BOOKS, MY REQUESTS, MY ACTIVITY & SAVED BOOKS VIEW
    ========================================================= */
 function MyShelfView({
   currentUser,
@@ -2511,11 +2736,13 @@ function MyShelfView({
   readingProgress,
   toggleWishlist,
   onInspectBook,
+  onNavigateShare,
   onApproveIncoming,
   onDeclineIncoming,
+  onUpdateMyBook,
   onDeleteMyBook,
   onUpdateProgress,
-  onReturnToPool,
+  onMarkReturned,
 }: {
   currentUser: UserSession;
   books: BookItem[];
@@ -2524,36 +2751,112 @@ function MyShelfView({
   readingProgress: Record<string, number>;
   toggleWishlist: (id: string, e?: React.MouseEvent) => void;
   onInspectBook: (b: BookItem) => void;
+  onNavigateShare: () => void;
   onApproveIncoming: (reqId: string) => void;
   onDeclineIncoming: (reqId: string) => void;
+  onUpdateMyBook: (
+    id: string,
+    updates: Partial<
+      Pick<
+        BookItem,
+        | 'title'
+        | 'author'
+        | 'genre'
+        | 'condition'
+        | 'availability'
+        | 'pickupZone'
+        | 'lendingMode'
+        | 'description'
+      >
+    >
+  ) => void;
   onDeleteMyBook: (bookId: string) => void;
   onUpdateProgress: (bookId: string, pct: number) => void;
-  onReturnToPool: (bookId: string) => void;
+  onMarkReturned: (reqId: string) => void;
 }) {
-  const [shelfTab, setShelfTab] = useState<'shared' | 'requests' | 'wishlist' | 'reading'>(
-    'shared'
+  const [shelfTab, setShelfTab] = useState<'mybooks' | 'requests' | 'activity' | 'saved'>(
+    'mybooks'
   );
+  const [editingBookId, setEditingBookId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editAuthor, setEditAuthor] = useState('');
+  const [editGenre, setEditGenre] = useState('Novel');
+  const [editCondition, setEditCondition] = useState('Good (Minor wear)');
+  const [editPickupZone, setEditPickupZone] = useState(CAMPUS_PICKUP_ZONES[0]);
+  const [editLendingMode, setEditLendingMode] = useState<LendingMode>('Borrow or Exchange');
+  const [editAvailability, setEditAvailability] = useState<BookItem['availability']>('Available');
+  const [editDescription, setEditDescription] = useState('');
 
-  const myShared = books.filter(
+  const myBooks = books.filter(
     (b) => b.studentEmail === currentUser.email || b.student === currentUser.name
   );
   const myOutgoing = exchanges.filter((e) => e.requesterEmail === currentUser.email);
   const myIncoming = exchanges.filter((e) => e.ownerEmail === currentUser.email);
-  const wishlistBooks = books.filter((b) => wishlist.includes(b.id));
-  const currentlyReading = exchanges.filter(
-    (e) => e.requesterEmail === currentUser.email && e.status === 'Completed'
+  const myActivity = exchanges.filter(
+    (e) =>
+      (e.requesterEmail === currentUser.email || e.ownerEmail === currentUser.email) &&
+      (e.status === 'Completed' || e.status === 'Approved for Pickup' || Boolean(e.returnedAt))
   );
+  const savedBooks = books.filter((b) => wishlist.includes(b.id));
+
+  const startEditing = (book: BookItem) => {
+    setEditingBookId(book.id);
+    setEditTitle(book.title);
+    setEditAuthor(book.author);
+    setEditGenre(book.genre || 'Novel');
+    setEditCondition(book.condition || 'Good (Minor wear)');
+    setEditPickupZone(book.pickupZone || CAMPUS_PICKUP_ZONES[0]);
+    setEditLendingMode(book.lendingMode || 'Borrow or Exchange');
+    setEditAvailability(book.availability || 'Available');
+    setEditDescription(book.description || '');
+  };
+
+  const saveEdit = (e: React.FormEvent, bookId: string) => {
+    e.preventDefault();
+    if (!editTitle.trim() || !editAuthor.trim()) return;
+    onUpdateMyBook(bookId, {
+      title: editTitle.trim(),
+      author: editAuthor.trim(),
+      genre: editGenre,
+      condition: editCondition,
+      pickupZone: editPickupZone,
+      lendingMode: editLendingMode,
+      availability: editAvailability,
+      description: editDescription.trim(),
+    });
+    setEditingBookId(null);
+  };
+
+  const statusExplanation = (req: ExchangeRequest) => {
+    if (req.status === 'Pending') {
+      return 'Waiting for the book owner or platform Admin to review and approve your request.';
+    }
+    if (req.status === 'Approved for Pickup') {
+      return `Approved! Meet ${req.ownerName} at ${req.pickupZone} (${req.preferredSlot}) and share PIN #${req.pickupPin || '----'} to confirm handover.`;
+    }
+    if (req.status === 'Declined') {
+      return 'This request was declined because the book was already claimed or unavailable at that time.';
+    }
+    if (req.status === 'Completed' && req.exchangeType === 'Borrow') {
+      return req.returnedAt
+        ? `Returned to ${req.ownerName} on ${req.returnedAt}.`
+        : `Active borrowing in progress. Coordinate the return with ${req.ownerName} according to your borrowing arrangement${req.dueDate ? ` (target return: ${req.dueDate})` : ''}.`;
+    }
+    return 'Exchange completed with the book owner.';
+  };
 
   return (
     <div className="space-y-8 font-sans text-[#1E1410]">
       <div className="border-2 border-[#8C6D53]/40 rounded-[2.5rem] p-7 md:p-8 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white">
-        <div>
+        <div className="space-y-1.5">
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3E2723]">
-            Personal Campus Study
+            Personal Campus Bookshelf
           </span>
-          <h2 className="text-3xl md:text-4xl font-extrabold">My Shelf & Handovers</h2>
-          <p className="text-sm opacity-85 italic font-medium">
-            Track librarian review feedback, pickup PINs, incoming borrow requests, and reading progress.
+          <h2 className="text-3xl md:text-4xl font-extrabold">
+            Your bookshelf, shared with campus.
+          </h2>
+          <p className="text-sm opacity-85 font-medium">
+            Manage books you own, track incoming and outgoing borrow or exchange requests, and review your sharing history.
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-2 text-[11px] font-bold">
             <span className="px-3 py-1 rounded-full bg-[#EFE8DC] text-[#3E2723] border border-[#8C6D53]/30">
@@ -2561,7 +2864,7 @@ function MyShelfView({
             </span>
             {currentUser.studentId && (
               <span className="px-3 py-1 rounded-full bg-[#FAF6ED] font-mono border border-[#8C6D53]/30">
-                USN: {currentUser.studentId}
+                ID: {currentUser.studentId}
               </span>
             )}
             {currentUser.department && (
@@ -2574,118 +2877,274 @@ function MyShelfView({
                 Sem {currentUser.semester}
               </span>
             )}
-            {currentUser.arrears !== undefined && (
-              <span className="px-3 py-1 rounded-full bg-[#FAF6ED] border border-[#8C6D53]/30">
-                Arrears: {currentUser.arrears}
-              </span>
-            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl border-2 border-[#8C6D53]/40 bg-[#FAF6ED]">
-          {[
-            { id: 'shared', label: 'My Shared', count: myShared.length },
-            {
-              id: 'requests',
-              label: 'Requests & PINs',
-              count: myOutgoing.length + myIncoming.length,
-            },
-            { id: 'wishlist', label: 'Wishlist', count: wishlistBooks.length },
-            { id: 'reading', label: 'Reading', count: currentlyReading.length },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setShelfTab(tab.id as any)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
-                shelfTab === tab.id
-                  ? 'bg-[#3E2723] text-[#F5F2EC] shadow-md font-extrabold'
-                  : 'opacity-80 hover:opacity-100'
-              }`}
-            >
-              {tab.label} ({tab.count})
-            </button>
-          ))}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl border-2 border-[#8C6D53]/40 bg-[#FAF6ED]">
+            {[
+              { id: 'mybooks', label: 'My Books', count: myBooks.length },
+              {
+                id: 'requests',
+                label: 'My Requests',
+                count: myOutgoing.length + myIncoming.length,
+              },
+              { id: 'activity', label: 'My Activity', count: myActivity.length },
+              { id: 'saved', label: 'Saved', count: savedBooks.length },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setShelfTab(tab.id as any)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                  shelfTab === tab.id
+                    ? 'bg-[#3E2723] text-[#F5F2EC] shadow-md font-extrabold'
+                    : 'opacity-80 hover:opacity-100'
+                }`}
+              >
+                {tab.label} ({tab.count})
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={onNavigateShare}
+            className="px-4 py-2.5 rounded-2xl bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] text-xs font-extrabold uppercase tracking-wider shadow-md flex items-center justify-center space-x-1.5 shrink-0"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Add a Book</span>
+          </button>
         </div>
       </div>
 
-      {shelfTab === 'shared' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {myShared.length === 0 ? (
-            <div className="col-span-full bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center opacity-80 italic">
-              You haven’t shared a book yet. Click "Share a Book" to list your first volume!
+      {/* TAB 1: MY BOOKS (Books I own & listed) */}
+      {shelfTab === 'mybooks' && (
+        <div className="space-y-4">
+          {myBooks.length === 0 ? (
+            <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center space-y-4">
+              <p className="text-base font-bold text-[#2C1810]">
+                Your bookshelf is waiting to be shared. List your first book and let another student discover it.
+              </p>
+              <button
+                onClick={onNavigateShare}
+                className="inline-flex items-center space-x-2 px-5 py-3 rounded-2xl bg-[#3E2723] text-[#F5F2EC] text-xs font-extrabold uppercase tracking-wider"
+              >
+                <PlusCircle className="w-4 h-4 text-[#C19A6B]" />
+                <span>List Your First Book</span>
+              </button>
             </div>
           ) : (
-            myShared.map((book) => (
-              <div
-                key={book.id}
-                onClick={() => onInspectBook(book)}
-                className="border-2 border-[#8C6D53]/40 rounded-[2rem] p-5 shadow-md space-y-4 cursor-pointer hover:shadow-xl transition-all bg-white flex flex-col justify-between"
-              >
-                <div className="flex items-start space-x-4">
-                  <img
-                    src={book.processedImage}
-                    alt=""
-                    className="w-16 h-22 object-cover rounded-xl border border-[#8C6D53]/40 shrink-0"
-                  />
-                  <div className="space-y-1 flex-1 min-w-0">
-                    <span
-                      className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                        book.status === 'Approved'
-                          ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
-                          : book.status === 'Rejected'
-                          ? 'bg-red-950/15 text-red-900 border-red-900/30'
-                          : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
-                      }`}
-                    >
-                      {book.status}
-                    </span>
-                    <h3 className="text-sm font-extrabold line-clamp-1">{book.title}</h3>
-                    <p className="text-xs opacity-75 italic">{book.author}</p>
-                    {book.adminNotes && (
-                      <p className="text-[11px] bg-[#FAF6ED] p-2 rounded-xl border border-[#8C6D53]/25 italic mt-1">
-                        Librarian Note: "{book.adminNotes}"
-                      </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {myBooks.map((book) => {
+                const isEditing = editingBookId === book.id;
+                return (
+                  <div
+                    key={book.id}
+                    className="border-2 border-[#8C6D53]/40 rounded-[2rem] p-5 shadow-md space-y-4 bg-white flex flex-col justify-between"
+                  >
+                    {isEditing ? (
+                      <form onSubmit={(e) => saveEdit(e, book.id)} className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold uppercase text-[#3E2723]">
+                            Edit Book Listing
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingBookId(null)}
+                            className="text-xs font-bold opacity-70 hover:opacity-100"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          required
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          placeholder="Book title"
+                          className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
+                        />
+                        <input
+                          type="text"
+                          required
+                          value={editAuthor}
+                          onChange={(e) => setEditAuthor(e.target.value)}
+                          placeholder="Author"
+                          className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-semibold"
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <select
+                            value={editGenre}
+                            onChange={(e) => setEditGenre(e.target.value)}
+                            className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-2.5 py-2 text-xs font-bold"
+                          >
+                            {GENRES.filter((g) => g.id !== 'All').map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.id}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={editCondition}
+                            onChange={(e) => setEditCondition(e.target.value)}
+                            className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-2.5 py-2 text-xs font-bold"
+                          >
+                            <option value="Like New">Like New</option>
+                            <option value="Good (Minor wear)">Good (Minor wear)</option>
+                            <option value="Acceptable (Highlighted pages)">
+                              Acceptable (Highlighted)
+                            </option>
+                            <option value="Heavily Used">Heavily Used</option>
+                          </select>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <select
+                            value={editLendingMode}
+                            onChange={(e) => setEditLendingMode(e.target.value as LendingMode)}
+                            className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-2.5 py-2 text-xs font-bold"
+                          >
+                            <option value="Borrow or Exchange">Borrow or Exchange</option>
+                            <option value="Borrow Only">Borrow Only</option>
+                            <option value="Exchange Only">Exchange Only</option>
+                          </select>
+                          <select
+                            value={editAvailability}
+                            onChange={(e) =>
+                              setEditAvailability(e.target.value as BookItem['availability'])
+                            }
+                            className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-2.5 py-2 text-xs font-bold"
+                          >
+                            <option value="Available">Available</option>
+                            <option value="Reserved">Reserved</option>
+                            <option value="Exchanged">Borrowed / Exchanged</option>
+                          </select>
+                        </div>
+                        <select
+                          value={editPickupZone}
+                          onChange={(e) => setEditPickupZone(e.target.value)}
+                          className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-2.5 py-2 text-xs font-bold"
+                        >
+                          {CAMPUS_PICKUP_ZONES.map((z) => (
+                            <option key={z} value={z}>
+                              {z}
+                            </option>
+                          ))}
+                        </select>
+                        <textarea
+                          rows={2}
+                          value={editDescription}
+                          onChange={(e) => setEditDescription(e.target.value)}
+                          placeholder="Notes on condition or meetup timing..."
+                          className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-medium"
+                        />
+                        <button
+                          type="submit"
+                          className="w-full bg-[#3E2723] text-[#F5F2EC] py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider"
+                        >
+                          Save Listing Changes
+                        </button>
+                      </form>
+                    ) : (
+                      <>
+                        <div
+                          onClick={() => onInspectBook(book)}
+                          className="flex items-start space-x-4 cursor-pointer"
+                        >
+                          <img
+                            src={book.processedImage}
+                            alt={book.title}
+                            className="w-16 h-22 object-cover rounded-xl border border-[#8C6D53]/40 shrink-0"
+                          />
+                          <div className="space-y-1 flex-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  book.status === 'Approved'
+                                    ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
+                                    : book.status === 'Rejected'
+                                    ? 'bg-red-950/15 text-red-900 border-red-900/30'
+                                    : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
+                                }`}
+                              >
+                                {book.status}
+                              </span>
+                              <span className="text-[10px] font-bold text-[#3E2723] bg-[#FAF6ED] px-2 py-0.5 rounded-full border border-[#8C6D53]/25">
+                                {book.lendingMode || 'Borrow or Exchange'}
+                              </span>
+                            </div>
+                            <h3 className="text-sm font-extrabold line-clamp-1">{book.title}</h3>
+                            <p className="text-xs opacity-75">{book.author}</p>
+                            <p className="text-[11px] opacity-70 truncate">
+                              Meetup: {book.pickupZone || CAMPUS_PICKUP_ZONES[0]}
+                            </p>
+                            {book.adminNotes && (
+                              <p className="text-[11px] bg-[#FAF6ED] p-2 rounded-xl border border-[#8C6D53]/25 mt-1">
+                                Admin Note: &ldquo;{book.adminNotes}&rdquo;
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="pt-3 border-t border-[#8C6D53]/25 flex items-center justify-between text-xs font-semibold">
+                          <span className="font-extrabold text-[#3E2723]">
+                            {book.availability} • {book.condition}
+                          </span>
+                          <div className="flex items-center space-x-1">
+                            <button
+                              type="button"
+                              onClick={() => startEditing(book)}
+                              className="p-1.5 rounded-lg text-[#3E2723] hover:bg-[#EFE8DC]"
+                              title="Edit listing"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteMyBook(book.id)}
+                              className="p-1.5 rounded-lg text-red-900 hover:bg-red-950/10"
+                              title="Remove listing"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </>
                     )}
                   </div>
-                </div>
-                <div className="pt-3 border-t border-[#8C6D53]/25 flex items-center justify-between text-xs font-semibold">
-                  <span className="font-extrabold text-[#3E2723]">{book.availability}</span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteMyBook(book.id);
-                    }}
-                    className="p-1.5 rounded-lg text-red-900 hover:bg-red-950/10"
-                    title="Remove listing"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))
+                );
+              })}
+            </div>
           )}
         </div>
       )}
 
+      {/* TAB 2: MY REQUESTS (Outgoing & Incoming) */}
       {shelfTab === 'requests' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Outgoing Requests */}
+          {/* Requests I Sent */}
           <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-6 space-y-4 shadow-md">
-            <h3 className="text-lg font-extrabold">My Borrow Requests & Pickup PINs</h3>
+            <div>
+              <h3 className="text-lg font-extrabold">My Borrowing &amp; Exchange Requests</h3>
+              <p className="text-xs opacity-75">
+                Submit a borrowing or exchange request on any book card and follow its progress here.
+              </p>
+            </div>
             {myOutgoing.length === 0 ? (
-              <p className="text-xs italic opacity-75 py-6 text-center">
-                No outgoing requests yet. Open any book in the Catalogue to request it!
+              <p className="text-xs opacity-75 py-8 text-center bg-[#FAF6ED] rounded-2xl border border-dashed border-[#8C6D53]/30">
+                You haven&rsquo;t requested any books yet. Browse Campus Books and choose Request to Borrow or Propose Exchange.
               </p>
             ) : (
               myOutgoing.map((req) => (
                 <div
                   key={req.id}
-                  className="p-4 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/35 space-y-2"
+                  className="p-4 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/35 space-y-2.5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-sm">{req.bookTitle}</span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#3E2723]">
+                        {req.exchangeType === 'Borrow' ? 'Borrowing Request' : 'Book Exchange Proposal'}
+                      </span>
+                      <div className="font-extrabold text-sm">{req.bookTitle}</div>
+                    </div>
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 flex items-center space-x-1 ${
                         req.status === 'Completed' || req.status === 'Approved for Pickup'
                           ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
                           : req.status === 'Declined'
@@ -2693,17 +3152,36 @@ function MyShelfView({
                           : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
                       }`}
                     >
-                      {req.status}
+                      {req.status === 'Pending' && <Clock className="w-3 h-3" />}
+                      {req.status === 'Declined' && <XCircle className="w-3 h-3" />}
+                      {(req.status === 'Approved for Pickup' || req.status === 'Completed') && (
+                        <CheckCircle2 className="w-3 h-3" />
+                      )}
+                      <span>
+                        {req.status === 'Approved for Pickup'
+                          ? 'Approved'
+                          : req.status === 'Declined'
+                          ? 'Rejected'
+                          : req.status}
+                      </span>
                     </span>
                   </div>
-                  <p className="text-xs opacity-80">
-                    Owner: {req.ownerName} • {req.pickupZone}
+                  <p className="text-xs opacity-85">
+                    Owner: <strong>{req.ownerName}</strong> • Meetup: {req.pickupZone}
+                  </p>
+                  {req.offeredBookTitle && (
+                    <p className="text-xs font-semibold text-[#3E2723]">
+                      Book offered in exchange: {req.offeredBookTitle}
+                    </p>
+                  )}
+                  <p className="text-xs bg-white/80 rounded-xl p-2.5 border border-[#8C6D53]/20 text-[#2C1810]">
+                    {statusExplanation(req)}
                   </p>
                   {req.pickupPin && req.status === 'Approved for Pickup' && (
                     <div className="bg-[#3E2723] text-[#F5F2EC] rounded-xl p-3 flex items-center justify-between text-xs">
                       <span className="flex items-center space-x-1.5 font-bold">
                         <KeyRound className="w-4 h-4 text-[#C19A6B]" />
-                        <span>Present this Handover PIN at Desk:</span>
+                        <span>Handover Verification PIN:</span>
                       </span>
                       <span className="font-mono text-base font-extrabold tracking-widest text-[#C19A6B]">
                         #{req.pickupPin}
@@ -2715,12 +3193,17 @@ function MyShelfView({
             )}
           </div>
 
-          {/* Incoming Requests for Owner */}
+          {/* Incoming Requests for Books I Own */}
           <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-6 space-y-4 shadow-md">
-            <h3 className="text-lg font-extrabold">Incoming Requests for My Books</h3>
+            <div>
+              <h3 className="text-lg font-extrabold">Incoming Requests for My Books</h3>
+              <p className="text-xs opacity-75">
+                Accept or decline requests from fellow students who want to borrow or exchange your listed books.
+              </p>
+            </div>
             {myIncoming.length === 0 ? (
-              <p className="text-xs italic opacity-75 py-6 text-center">
-                No classmates have requested your books yet.
+              <p className="text-xs opacity-75 py-8 text-center bg-[#FAF6ED] rounded-2xl border border-dashed border-[#8C6D53]/30">
+                No students have requested your listed books yet.
               </p>
             ) : (
               myIncoming.map((req) => (
@@ -2736,12 +3219,21 @@ function MyShelfView({
                       </div>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white border border-[#8C6D53]/30">
-                      {req.status}
+                      {req.status === 'Approved for Pickup'
+                        ? 'Approved'
+                        : req.status === 'Declined'
+                        ? 'Rejected'
+                        : req.status}
                     </span>
                   </div>
-                  <p className="text-xs italic opacity-80">"{req.note}"</p>
+                  {req.offeredBookTitle && (
+                    <p className="text-xs font-semibold text-[#3E2723]">
+                      Offered in exchange: {req.offeredBookTitle}
+                    </p>
+                  )}
+                  <p className="text-xs opacity-85">&ldquo;{req.note}&rdquo;</p>
                   <div className="text-[11px] opacity-75">
-                    Spot: {req.pickupZone} • {req.preferredSlot}
+                    Meetup Spot: {req.pickupZone} • {req.preferredSlot}
                   </div>
 
                   {req.status === 'Pending' && (
@@ -2750,13 +3242,13 @@ function MyShelfView({
                         onClick={() => onApproveIncoming(req.id)}
                         className="flex-1 bg-[#3E2723] text-[#F5F2EC] py-2 rounded-xl text-xs font-bold"
                       >
-                        Accept & Generate Pickup PIN
+                        Accept &amp; Generate Handover PIN
                       </button>
                       <button
                         onClick={() => onDeclineIncoming(req.id)}
                         className="px-3 py-2 rounded-xl border border-red-900/35 text-red-900 text-xs font-bold"
                       >
-                        Decline
+                        Reject
                       </button>
                     </div>
                   )}
@@ -2767,14 +3259,109 @@ function MyShelfView({
         </div>
       )}
 
-      {shelfTab === 'wishlist' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {wishlistBooks.length === 0 ? (
-            <div className="col-span-full bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center opacity-80 italic">
-              Your wishlist is empty. Tap the heart icon on any volume to bookmark it.
+      {/* TAB 3: MY ACTIVITY (Borrowing & Exchange History) */}
+      {shelfTab === 'activity' && (
+        <div className="space-y-4">
+          {myActivity.length === 0 ? (
+            <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center text-sm opacity-80">
+              Your approved borrowings and completed book exchanges will appear here with dates, progress, and return tracking.
             </div>
           ) : (
-            wishlistBooks.map((book) => (
+            myActivity.map((item) => {
+              const isBorrower = item.requesterEmail === currentUser.email;
+              const isActiveBorrow =
+                item.status === 'Completed' &&
+                item.exchangeType === 'Borrow' &&
+                !item.returnedAt &&
+                isBorrower;
+              const pct = readingProgress[item.bookId] ?? 25;
+              return (
+                <div
+                  key={item.id}
+                  className="border-2 border-[#8C6D53]/40 rounded-[2rem] p-6 bg-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6"
+                >
+                  <div className="flex items-start space-x-5">
+                    <img
+                      src={item.bookImage}
+                      alt={item.bookTitle}
+                      className="w-20 h-28 object-cover rounded-2xl border border-[#8C6D53]/40 shrink-0"
+                    />
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-3 py-0.5 bg-emerald-950/15 text-emerald-900 rounded-full text-[10px] font-bold border border-emerald-900/25">
+                          {item.returnedAt
+                            ? 'Returned to Owner'
+                            : item.status === 'Approved for Pickup'
+                            ? 'Ready for Meetup'
+                            : item.exchangeType === 'Borrow'
+                            ? 'Active Borrowing'
+                            : 'Completed Exchange'}
+                        </span>
+                        <span className="text-[11px] font-semibold opacity-75">
+                          Requested: {item.createdAt}
+                          {item.completedAt ? ` • Handover: ${item.completedAt}` : ''}
+                          {item.dueDate && !item.returnedAt ? ` • Target return: ${item.dueDate}` : ''}
+                          {item.returnedAt ? ` • Returned: ${item.returnedAt}` : ''}
+                        </span>
+                      </div>
+                      <h3 className="text-xl font-extrabold">{item.bookTitle}</h3>
+                      <p className="text-xs opacity-80">
+                        by {item.bookAuthor} •{' '}
+                        {isBorrower ? `Owner: ${item.ownerName}` : `Borrower/Peer: ${item.requesterName}`} •{' '}
+                        {item.pickupZone}
+                      </p>
+                      {item.offeredBookTitle && (
+                        <p className="text-xs font-semibold text-[#3E2723]">
+                          Exchanged with: {item.offeredBookTitle}
+                        </p>
+                      )}
+                      {isActiveBorrow && (
+                        <>
+                          <p className="text-xs opacity-80 pt-1">
+                            Coordinate the return with the book owner according to the borrowing arrangement.
+                          </p>
+                          <div className="pt-1 flex items-center space-x-3">
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              value={pct}
+                              onChange={(e) =>
+                                onUpdateProgress(item.bookId, Number(e.target.value))
+                              }
+                              className="w-40 accent-[#3E2723]"
+                            />
+                            <span className="text-xs font-extrabold">{pct}% read</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  {isActiveBorrow && (
+                    <button
+                      onClick={() => onMarkReturned(item.id)}
+                      className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-5 py-3 rounded-2xl text-xs font-bold shrink-0 flex items-center space-x-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 text-[#C19A6B]" />
+                      <span>Mark Returned to Owner</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: SAVED BOOKS */}
+      {shelfTab === 'saved' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {savedBooks.length === 0 ? (
+            <div className="col-span-full bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center opacity-80">
+              No saved books yet. Tap the heart icon on any student-listed book to bookmark it here.
+            </div>
+          ) : (
+            savedBooks.map((book) => (
               <div
                 key={book.id}
                 onClick={() => onInspectBook(book)}
@@ -2783,19 +3370,22 @@ function MyShelfView({
                 <div className="flex items-center space-x-4">
                   <img
                     src={book.processedImage}
-                    alt=""
+                    alt={book.title}
                     className="w-16 h-20 object-cover rounded-xl border border-[#8C6D53]/40"
                   />
                   <div className="space-y-1 flex-1 min-w-0">
                     <span className="text-[10px] font-bold uppercase text-[#3E2723]">
-                      {book.genre}
+                      {book.genre} • {book.availability}
                     </span>
                     <h3 className="text-sm font-extrabold line-clamp-1">{book.title}</h3>
-                    <p className="text-xs opacity-75 italic">{book.author}</p>
+                    <p className="text-xs opacity-75">
+                      {book.author} • Owner: {book.student}
+                    </p>
                   </div>
                   <button
                     onClick={(e) => toggleWishlist(book.id, e)}
                     className="p-2 text-[#C19A6B]"
+                    title="Remove from Saved Books"
                   >
                     <Heart className="w-5 h-5 fill-[#C19A6B]" />
                   </button>
@@ -2805,68 +3395,12 @@ function MyShelfView({
           )}
         </div>
       )}
-
-      {shelfTab === 'reading' && (
-        <div className="space-y-4">
-          {currentlyReading.length === 0 ? (
-            <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center opacity-80 italic">
-              Books you pick up from a campus handover appear here with reading progress tracking.
-            </div>
-          ) : (
-            currentlyReading.map((item) => {
-              const pct = readingProgress[item.bookId] ?? 25;
-              return (
-                <div
-                  key={item.id}
-                  className="border-2 border-[#8C6D53]/40 rounded-[2rem] p-6 bg-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6"
-                >
-                  <div className="flex items-center space-x-5">
-                    <img
-                      src={item.bookImage}
-                      alt=""
-                      className="w-20 h-28 object-cover rounded-2xl border border-[#8C6D53]/40"
-                    />
-                    <div className="space-y-1.5">
-                      <span className="px-3 py-0.5 bg-emerald-950/15 text-emerald-900 rounded-full text-[10px] font-bold border border-emerald-900/25">
-                        Active Borrow • {item.pickupZone}
-                      </span>
-                      <h3 className="text-xl font-extrabold">{item.bookTitle}</h3>
-                      <p className="text-xs opacity-80 italic">
-                        by {item.bookAuthor} • Owner: {item.ownerName}
-                      </p>
-                      <div className="pt-2 flex items-center space-x-3">
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={pct}
-                          onChange={(e) =>
-                            onUpdateProgress(item.bookId, Number(e.target.value))
-                          }
-                          className="w-40 accent-[#3E2723]"
-                        />
-                        <span className="text-xs font-extrabold">{pct}% read</span>
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => onReturnToPool(item.bookId)}
-                    className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-5 py-3 rounded-2xl text-xs font-bold shrink-0"
-                  >
-                    Mark Finished & Pass On
-                  </button>
-                </div>
-              );
-            })
-          )}
-        </div>
-      )}
     </div>
   );
 }
 
 /* =========================================================
-   7. READING SALON & LIBRARIAN NOTICEBOARD
+   7. CAMPUS READING COMMUNITY & UPDATES
    ========================================================= */
 function ReadingSalonView({
   currentUser,
@@ -2919,12 +3453,12 @@ function ReadingSalonView({
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 font-sans text-[#1E1410]">
-      {/* Official Librarian Notices */}
+      {/* Platform & Campus Updates */}
       {sortedAnnouncements.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center space-x-2 text-xs font-extrabold uppercase tracking-[0.2em] text-[#3E2723]">
             <Megaphone className="w-4 h-4 text-[#8C6D53]" />
-            <span>Official Campus Bulletins</span>
+            <span>Campus Exchange Updates</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {sortedAnnouncements.map((ann) => (
@@ -2964,7 +3498,12 @@ function ReadingSalonView({
         className="border-2 border-[#8C6D53]/40 rounded-[2rem] p-6 bg-white shadow-xl space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xl font-extrabold">The Reading Salon</h3>
+          <div>
+            <h3 className="text-xl font-extrabold">Campus Reading Community</h3>
+            <p className="text-xs opacity-75">
+              Share recommendations, organize peer reading meetups, or propose student book swaps.
+            </p>
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {(['Review', 'Study Circle', 'Exam Prep', 'Book Swap'] as const).map((t) => (
               <button
@@ -2985,7 +3524,7 @@ function ReadingSalonView({
 
         <textarea
           rows={3}
-          placeholder="Share a book review, host a study circle at the library, or propose a swap..."
+          placeholder="Share a book review, host a peer reading meetup on campus, or propose a book exchange..."
           value={newPost}
           onChange={(e) => setNewPost(e.target.value)}
           className="w-full bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-2xl p-4 text-sm font-semibold focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
@@ -2994,7 +3533,7 @@ function ReadingSalonView({
         {postTag === 'Study Circle' && (
           <input
             type="text"
-            placeholder="Meetup Spot & Time (e.g., Central Library Desk • Sat 11 AM)"
+            placeholder="Meetup Spot & Time (e.g., Main Academic Block • Sat 11 AM)"
             value={eventSpot}
             onChange={(e) => setEventSpot(e.target.value)}
             className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-4 py-2 text-xs font-semibold"
@@ -3006,7 +3545,7 @@ function ReadingSalonView({
             type="submit"
             className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-md"
           >
-            Publish to Salon
+            Post to Community
           </button>
         </div>
       </form>
@@ -3132,7 +3671,7 @@ function ReadingSalonView({
 }
 
 /* =========================================================
-   8. SHARE A BOOK & AI COVER PIPELINE VIEW
+   8. LIST A BOOK YOU OWN VIEW
    ========================================================= */
 function ShareBookView({
   currentUser,
@@ -3155,7 +3694,7 @@ function ShareBookView({
   );
   const [condition, setCondition] = useState('Good (Minor wear)');
   const [pickupZone, setPickupZone] = useState(defaultPickupZone);
-  const [lendingMode, setLendingMode] = useState<LendingMode>('Semester Loan');
+  const [lendingMode, setLendingMode] = useState<LendingMode>('Borrow or Exchange');
   const [semesterTag, setSemesterTag] = useState(prefillBounty?.semesterOrDept || '');
   const [description, setDescription] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -3219,10 +3758,10 @@ function ShareBookView({
   const [processingStage, setProcessingStage] = useState(0);
 
   const pipelineSteps = [
-    'Preserving raw student photo for librarian audit...',
-    'Detecting book edges & isolating desk background...',
-    'Straightening perspective & framing portrait card...',
-    'Balancing exposure while preserving physical wear...',
+    'Saving your uploaded cover photo...',
+    'Framing cover portrait for campus discovery...',
+    'Formatting sharing and meetup details...',
+    'Preparing your student book listing...',
   ];
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -3277,6 +3816,8 @@ function ShareBookView({
       genre,
       condition,
       availability: 'Available',
+      borrowAvailable: lendingMode !== 'Exchange Only',
+      exchangeAvailable: lendingMode !== 'Borrow Only',
       originalImage: finalImageUrl,
       processedImage: finalImageUrl,
       status: 'Pending Review',
@@ -3288,7 +3829,7 @@ function ShareBookView({
       semesterTag: semesterTag.trim() || undefined,
       description:
         description.trim() ||
-        'Shared via ALMANAK campus circulation. Ready for desk pickup.',
+        'Shared by a campus student on ALMANAK for peer borrowing or exchange.',
       isbn: isbn.trim() || isbn13 || isbn10 || undefined,
       isbn10,
       isbn13,
@@ -3315,7 +3856,7 @@ function ShareBookView({
       const insertRes = await supabaseService.insertBook(newBook);
       if (insertRes.duplicate) {
         setIsSubmitting(false);
-        setSubmitError(insertRes.message || 'This ISBN already exists in the catalogue.');
+        setSubmitError(insertRes.message || 'This ISBN is already listed.');
         return;
       }
     }
@@ -3327,19 +3868,19 @@ function ShareBookView({
     <div className="max-w-2xl mx-auto border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-8 md:p-12 shadow-2xl space-y-8 bg-white font-sans text-[#1E1410]">
       {prefillBounty && (
         <div className="bg-emerald-950/10 border border-emerald-900/30 rounded-2xl p-3.5 text-xs font-bold text-emerald-900">
-          Fulfilling Campus Bounty for {prefillBounty.requestedBy}: "{prefillBounty.title}"
+          Answering Wanted Request from {prefillBounty.requestedBy}: &ldquo;{prefillBounty.title}&rdquo;
         </div>
       )}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.2em] opacity-80">
           <span>Step {step} of 3</span>
-          <span className="text-[#3E2723] font-extrabold">Cover Standardization Active</span>
+          <span className="text-[#3E2723] font-extrabold">List a Book You Own</span>
         </div>
         <h2 className="text-3xl font-extrabold">
           {step === 1 && 'Upload Book Cover Photo'}
-          {step === 2 && 'Book Details & Campus Pickup Zone'}
-          {step === 3 && 'Preview & Submit for Librarian Audit'}
+          {step === 2 && 'Book Details & Campus Meetup Spot'}
+          {step === 3 && 'Preview & Publish Listing'}
         </h2>
         <div className="w-full bg-[#3E2723]/10 h-2.5 rounded-full overflow-hidden mt-3">
           <div
@@ -3355,7 +3896,7 @@ function ShareBookView({
             <Cpu className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-extrabold">Preparing Standardized Catalogue Card</h3>
+            <h3 className="text-lg font-extrabold">Preparing Your Listing Preview</h3>
             <p className="text-xs font-bold text-[#3E2723]">{pipelineSteps[processingStage]}</p>
           </div>
         </div>
@@ -3387,9 +3928,9 @@ function ShareBookView({
                 <div className="w-14 h-14 rounded-2xl bg-[#3E2723] text-[#C19A6B] flex items-center justify-center shadow-md">
                   <Camera className="w-7 h-7" />
                 </div>
-                <p className="text-sm font-extrabold">Drag & drop book photo or click to browse</p>
-                <p className="text-xs opacity-75 italic">
-                  Raw photo is inspected by the librarian before publishing.
+                <p className="text-sm font-extrabold">Drag &amp; drop a cover photo or click to browse</p>
+                <p className="text-xs opacity-75">
+                  Other students see this photo to check your book&rsquo;s cover and physical condition.
                 </p>
               </div>
             )}
@@ -3408,7 +3949,7 @@ function ShareBookView({
         <form onSubmit={simulatePipelineAndNext} className="space-y-4">
           <div className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-4 space-y-2.5">
             <label className="block text-xs font-bold uppercase tracking-wider text-[#2C1810]">
-              Auto-Fill Verified Details (Google Books / Open Library)
+              Auto-Fill Published Book Info (Google Books / Open Library)
             </label>
             <div className="flex gap-2">
               <input
@@ -3511,7 +4052,7 @@ function ShareBookView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold uppercase mb-1">
-                Campus Pickup Zone
+                Campus Meetup Spot
               </label>
               <select
                 value={pickupZone}
@@ -3526,22 +4067,24 @@ function ShareBookView({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase mb-1">Sharing Mode</label>
+              <label className="block text-xs font-bold uppercase mb-1">
+                Borrow / Exchange Availability
+              </label>
               <select
                 value={lendingMode}
                 onChange={(e) => setLendingMode(e.target.value as LendingMode)}
                 className="w-full bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-xs font-bold"
               >
-                <option value="Semester Loan">Semester Loan</option>
-                <option value="Permanent Swap">Permanent Swap</option>
-                <option value="Study Circle Share">Study Circle Share</option>
+                <option value="Borrow or Exchange">Open to Borrow or Exchange</option>
+                <option value="Borrow Only">Borrow Only (Return to me)</option>
+                <option value="Exchange Only">Exchange Only (Swap book for book)</option>
               </select>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-bold uppercase mb-1">
-              Semester / Subject Tag (Optional)
+              Course / Subject Tag (Optional)
             </label>
             <input
               type="text"
@@ -3553,10 +4096,12 @@ function ShareBookView({
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase mb-1">Notes for Borrowers</label>
+            <label className="block text-xs font-bold uppercase mb-1">
+              Notes for Fellow Students
+            </label>
             <textarea
               rows={3}
-              placeholder="Edition details, sticky notes, or wear notes..."
+              placeholder="Edition details, preferred swap titles, or meetup availability..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-xl px-4 py-2.5 text-xs font-semibold"
@@ -3581,7 +4126,7 @@ function ShareBookView({
               type="submit"
               className="flex-1 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl text-xs uppercase tracking-wider"
             >
-              Preview Catalogue Card →
+              Preview Book Listing →
             </button>
           </div>
         </form>
@@ -3592,7 +4137,7 @@ function ShareBookView({
           <div className="border border-[#8C6D53]/40 rounded-3xl p-6 flex flex-col sm:flex-row items-center gap-6 bg-[#FAF6ED]">
             <img
               src={previewUrl!}
-              alt="Processed preview"
+              alt="Listing preview"
               className="w-28 h-36 object-cover rounded-2xl shadow-lg border border-[#8C6D53]/40"
             />
             <div className="space-y-1.5 text-left flex-1">
@@ -3600,20 +4145,20 @@ function ShareBookView({
                 {lendingMode}
               </span>
               <h3 className="text-xl font-extrabold">{title}</h3>
-              <p className="text-xs italic font-medium">
+              <p className="text-xs font-medium">
                 by {author} • <strong className="text-[#3E2723]">{genre}</strong>
               </p>
               <p className="text-xs font-semibold">Condition: {condition}</p>
-              <p className="text-xs opacity-80">Pickup Zone: {pickupZone}</p>
+              <p className="text-xs opacity-80">Meetup Spot: {pickupZone}</p>
             </div>
           </div>
 
           <div className="bg-amber-950/15 border-2 border-amber-900/30 rounded-2xl p-4 text-xs text-amber-900 flex items-start space-x-3 font-semibold">
             <ShieldAlert className="w-5 h-5 shrink-0 text-amber-700 mt-0.5" />
             <div>
-              <p className="font-extrabold">Librarian Review Gate</p>
+              <p className="font-extrabold">Platform Admin Listing Review</p>
               <p className="mt-0.5 opacity-95">
-                Your book enters <strong>Pending Review</strong> and stays hidden from the public catalogue until a campus librarian audits the uploaded cover photo.
+                Your listing enters <strong>Pending Review</strong> and appears in Campus Discovery once an Admin confirms the cover photo and details.
               </p>
             </div>
           </div>
@@ -3644,7 +4189,7 @@ function ShareBookView({
               ) : (
                 <>
                   <Send className="w-4 h-4" />
-                  <span>Submit for Librarian Review</span>
+                  <span>Submit Book Listing</span>
                 </>
               )}
             </button>
