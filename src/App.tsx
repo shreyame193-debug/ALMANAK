@@ -54,6 +54,7 @@ import {
   INITIAL_SCHOLARS,
 } from '@/data/campusSeed';
 import { authService, validatePasswordStrength } from '@/services/authService';
+import { RealBookLookupResult, searchPublishedBooks } from '@/services/bookMetadataService';
 import { getSupabaseClient, supabaseService } from '@/services/supabaseService';
 import {
   BookBounty,
@@ -80,7 +81,8 @@ const GENRES = [
 ];
 
 const STORAGE_KEYS = {
-  books: 'almanak_books_v4',
+  books: 'almanak_books_v5',
+  legacyBooks: 'almanak_books_v4',
   exchanges: 'almanak_exchanges_v4',
   scholars: 'almanak_scholars_v4',
   bounties: 'almanak_bounties_v4',
@@ -90,6 +92,32 @@ const STORAGE_KEYS = {
   wishlist: 'almanak_wishlist_v4',
   readingProgress: 'almanak_reading_progress_v4',
 };
+
+const LEGACY_PLACEHOLDER_IDS = new Set(
+  Array.from({ length: 13 }, (_, idx) => `ALM-2026-${String(idx + 1).padStart(3, '0')}`)
+);
+
+function readStoredBooks(fallback: BookItem[]): BookItem[] {
+  try {
+    const rawV5 = localStorage.getItem(STORAGE_KEYS.books);
+    if (rawV5) {
+      const parsed = JSON.parse(rawV5) as BookItem[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+    const rawLegacy = localStorage.getItem(STORAGE_KEYS.legacyBooks);
+    if (rawLegacy) {
+      const parsedLegacy = JSON.parse(rawLegacy) as BookItem[];
+      if (Array.isArray(parsedLegacy)) {
+        // Preserve any user-submitted books while replacing fictional/Unsplash placeholders
+        const userSubmitted = parsedLegacy.filter((b) => !LEGACY_PLACEHOLDER_IDS.has(b.id));
+        if (userSubmitted.length > 0) return [...userSubmitted, ...fallback];
+      }
+    }
+  } catch {
+    // ignore storage parse error
+  }
+  return fallback;
+}
 
 function readStored<T>(key: string, fallback: T): T {
   try {
@@ -115,9 +143,7 @@ export function App() {
   >('welcome');
   const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
 
-  const [books, setBooks] = useState<BookItem[]>(() =>
-    readStored(STORAGE_KEYS.books, INITIAL_BOOKS)
-  );
+  const [books, setBooks] = useState<BookItem[]>(() => readStoredBooks(INITIAL_BOOKS));
   const [exchanges, setExchanges] = useState<ExchangeRequest[]>(() =>
     readStored(STORAGE_KEYS.exchanges, INITIAL_EXCHANGES)
   );
@@ -137,10 +163,10 @@ export function App() {
     readStored(STORAGE_KEYS.notifications, INITIAL_NOTIFICATIONS)
   );
   const [wishlist, setWishlist] = useState<string[]>(() =>
-    readStored(STORAGE_KEYS.wishlist, ['ALM-2026-001', 'ALM-2026-003'])
+    readStored(STORAGE_KEYS.wishlist, ['ALM-CAT-130', 'ALM-CAT-063'])
   );
   const [readingProgress, setReadingProgress] = useState<Record<string, number>>(() =>
-    readStored(STORAGE_KEYS.readingProgress, { 'ALM-2026-002': 65 })
+    readStored(STORAGE_KEYS.readingProgress, { 'ALM-CAT-086': 65 })
   );
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -156,6 +182,8 @@ export function App() {
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [dbStudents, setDbStudents] = useState<DbStudentAdminRecord[]>([]);
+  const [isBooksLoading, setIsBooksLoading] = useState(false);
+  const [booksError, setBooksError] = useState<string | null>(null);
 
   // Restore persistent Supabase Auth session & listen for auth / recovery events
   useEffect(() => {
@@ -234,24 +262,38 @@ export function App() {
     }
   }, [currentUser, currentView, isAuthChecking]);
 
-  // Silent optional cloud sync if .env has valid credentials
-  useEffect(() => {
-    if (supabaseService.isConfigured()) {
-      supabaseService
-        .fetchBooks()
-        .then((remote) => {
-          if (remote && remote.length > 0) {
-            setBooks((prev) => {
-              const remoteIds = new Set(remote.map((r) => r.id));
-              const localOnly = prev.filter((b) => !remoteIds.has(b.id));
-              return [...localOnly, ...remote];
-            });
-          }
-        })
-        .catch(() => {
-          // stay on local storage seamlessly
+  const syncBooksFromDatabase = async (genre?: string, search?: string) => {
+    if (!supabaseService.isConfigured()) return;
+    setIsBooksLoading(true);
+    setBooksError(null);
+    try {
+      const remote = await supabaseService.fetchBooks({ genre, search });
+      if (remote && remote.length > 0) {
+        setBooks((prev) => {
+          const remoteIds = new Set(remote.map((r) => r.id));
+          const remoteIsbns = new Set(
+            remote.map((r) => r.isbn13 || r.isbn10 || r.isbn).filter(Boolean)
+          );
+          const localOnly = prev.filter((b) => {
+            if (remoteIds.has(b.id)) return false;
+            const bIsbn = b.isbn13 || b.isbn10 || b.isbn;
+            if (bIsbn && remoteIsbns.has(bIsbn)) return false;
+            // Keep pending user submissions or local seed items when filtering
+            return Boolean(genre && genre !== 'All') || Boolean(search) || b.status === 'Pending Review';
+          });
+          return [...remote, ...localOnly];
         });
+      }
+    } catch {
+      setBooksError('Unable to reach live Supabase catalogue; showing verified local archive.');
+    } finally {
+      setIsBooksLoading(false);
     }
+  };
+
+  // Sync verified catalogue from Supabase on load
+  useEffect(() => {
+    syncBooksFromDatabase();
   }, []);
 
   useEffect(() => {
@@ -792,6 +834,9 @@ export function App() {
               setCurrentView('share');
             }}
             isDarkTheme={isDarkTheme}
+            isLoading={isBooksLoading}
+            loadError={booksError}
+            onQueryDatabase={syncBooksFromDatabase}
           />
         )}
 
@@ -1781,6 +1826,34 @@ function AdminLoginView({
 /* =========================================================
    4. HOME VIEW & GENRE-THEMED MASONRY CATALOGUE
    ========================================================= */
+const COVER_FALLBACK_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="533" viewBox="0 0 400 533"><rect width="400" height="533" fill="#EFE8DC"/><rect x="24" y="24" width="352" height="485" rx="18" fill="#FAF6ED" stroke="#8C6D53" stroke-width="3"/><text x="200" y="245" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="bold" fill="#2C1810">ALMANAK</text><text x="200" y="280" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#4A3B31">Cover Unavailable</text></svg>'
+  );
+
+function matchesBookQuery(book: BookItem, rawQuery: string): boolean {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [
+    book.title,
+    book.author,
+    book.genre,
+    book.isbn,
+    book.isbn10,
+    book.isbn13,
+    book.publisher,
+    book.publishedDate,
+    book.semesterTag,
+    book.pickupZone,
+    ...(book.subjects || []),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return hay.includes(q);
+}
+
 function HomeView({
   currentUser,
   books,
@@ -1793,6 +1866,9 @@ function HomeView({
   onInspectBook,
   onNavigateShare,
   isDarkTheme,
+  isLoading,
+  loadError,
+  onQueryDatabase,
 }: {
   currentUser: UserSession;
   books: BookItem[];
@@ -1805,16 +1881,22 @@ function HomeView({
   onInspectBook: (book: BookItem) => void;
   onNavigateShare: () => void;
   isDarkTheme: boolean;
+  isLoading?: boolean;
+  loadError?: string | null;
+  onQueryDatabase?: (genre?: string, search?: string) => void;
 }) {
+  useEffect(() => {
+    if (!onQueryDatabase) return;
+    const timer = setTimeout(() => {
+      onQueryDatabase(selectedGenre, searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [selectedGenre, searchQuery]);
+
   const approvedBooks = books.filter((b) => b.status === 'Approved');
 
   const filteredBooks = approvedBooks.filter((book) => {
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      book.title.toLowerCase().includes(q) ||
-      book.author.toLowerCase().includes(q) ||
-      book.genre.toLowerCase().includes(q) ||
-      (book.pickupZone || '').toLowerCase().includes(q);
+    const matchesSearch = matchesBookQuery(book, searchQuery);
     const matchesGenre = selectedGenre === 'All' || book.genre === selectedGenre;
     return matchesSearch && matchesGenre;
   });
@@ -1890,7 +1972,7 @@ function HomeView({
           <Search className="absolute left-5 top-4 w-5 h-5 opacity-60 text-[#3E2723]" />
           <input
             type="text"
-            placeholder="Search by book title, author, genre, or campus pickup zone..."
+            placeholder="Search by title, author, genre, ISBN, subject, or pickup zone..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className={`w-full border-2 rounded-3xl pl-14 pr-6 py-3.5 text-sm font-semibold focus:outline-none focus:ring-2 shadow-md transition-all ${
@@ -1949,10 +2031,33 @@ function HomeView({
               Librarian-verified volumes ready for on-campus pickup.
             </p>
           </div>
-          <span className="text-xs px-3.5 py-1.5 rounded-full bg-[#3E2723] text-[#F5F2EC] font-bold shadow-sm">
-            {filteredBooks.length} Books
-          </span>
+          <div className="flex items-center gap-2.5">
+            {isLoading && (
+              <span className="text-xs px-3 py-1.5 rounded-full bg-white/80 text-[#2C1810] font-bold flex items-center space-x-1.5">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Syncing DB...</span>
+              </span>
+            )}
+            <span className="text-xs sm:text-sm px-4 py-1.5 rounded-full bg-[#3E2723] text-[#F5F2EC] font-bold shadow-sm">
+              {filteredBooks.length} Books
+            </span>
+          </div>
         </div>
+
+        {loadError && (
+          <div className="mb-5 p-3.5 rounded-2xl bg-amber-950/15 border border-amber-900/30 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3">
+            <span>{loadError}</span>
+            {onQueryDatabase && (
+              <button
+                type="button"
+                onClick={() => onQueryDatabase(selectedGenre, searchQuery)}
+                className="px-3 py-1 rounded-xl bg-[#3E2723] text-[#F5F2EC] text-xs font-bold shrink-0"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
 
         {filteredBooks.length === 0 ? (
           <div className="border-2 border-dashed border-[#8C6D53]/50 rounded-3xl p-16 text-center space-y-3 opacity-90 bg-white/10">
@@ -1986,10 +2091,14 @@ function HomeView({
                     <img
                       src={book.processedImage}
                       alt={book.title}
+                      loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                      onError={(e: any) => {
-                        e.target.src =
-                          'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=600';
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (!img.dataset.fallbackApplied) {
+                          img.dataset.fallbackApplied = '1';
+                          img.src = COVER_FALLBACK_SVG;
+                        }
                       }}
                     />
                     <div className="absolute top-3 left-3 bg-[#221814]/90 backdrop-blur-md text-[#F5F2EC] text-[10px] font-extrabold px-2.5 py-1 rounded-xl border border-[#8C6D53]/40 shadow-md">
@@ -2013,10 +2122,19 @@ function HomeView({
                       <span className="text-[#C19A6B]">{book.genre}</span>
                     </div>
                     <div>
-                      <h3 className="text-sm font-black group-hover:text-[#C19A6B] transition-colors line-clamp-1">
+                      <h3 className="text-base font-black group-hover:text-[#C19A6B] transition-colors line-clamp-1">
                         {book.title}
                       </h3>
-                      <p className="text-xs line-clamp-1 italic opacity-75">by {book.author}</p>
+                      <p className="text-xs sm:text-sm line-clamp-1 font-medium opacity-85">
+                        by {book.author}
+                      </p>
+                      {(book.publishedDate || book.isbn) && (
+                        <p className="text-[11px] opacity-70 truncate mt-0.5 font-mono">
+                          {[book.publishedDate, book.isbn ? `ISBN ${book.isbn}` : null]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </p>
+                      )}
                     </div>
                     <div className="pt-2 border-t border-current/15 flex items-center justify-between text-[11px]">
                       <span
@@ -2080,8 +2198,7 @@ function ExploreView({
   const approvedBooks = books
     .filter((b) => b.status === 'Approved')
     .filter((b) => {
-      const hay = `${b.title} ${b.author} ${b.genre} ${b.semesterTag || ''}`.toLowerCase();
-      if (q && !hay.includes(q.toLowerCase())) return false;
+      if (q && !matchesBookQuery(b, q)) return false;
       if (genreFilter !== 'All' && b.genre !== genreFilter) return false;
       if (availFilter !== 'All' && b.availability !== availFilter) return false;
       return true;
@@ -2149,7 +2266,7 @@ function ExploreView({
               <Search className="absolute left-3.5 top-3 w-4 h-4 opacity-55" />
               <input
                 type="text"
-                placeholder="Search title, author, sem..."
+                placeholder="Search title, author, ISBN, subject, zone..."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl pl-10 pr-3 py-2 text-xs font-semibold"
@@ -2199,7 +2316,15 @@ function ExploreView({
                     <img
                       src={book.processedImage}
                       alt={book.title}
+                      loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (!img.dataset.fallbackApplied) {
+                          img.dataset.fallbackApplied = '1';
+                          img.src = COVER_FALLBACK_SVG;
+                        }
+                      }}
                     />
                     <span className="absolute top-3 left-3 px-2.5 py-1 rounded-xl bg-[#221814]/85 text-[#F5F2EC] text-[10px] font-bold">
                       {book.availability}
@@ -3037,6 +3162,59 @@ function ShareBookView({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [isbn, setIsbn] = useState('');
+  const [isbn10, setIsbn10] = useState<string | undefined>(undefined);
+  const [isbn13, setIsbn13] = useState<string | undefined>(undefined);
+  const [publisher, setPublisher] = useState<string | undefined>(undefined);
+  const [publishedDate, setPublishedDate] = useState<string | undefined>(undefined);
+  const [pageCount, setPageCount] = useState<number | undefined>(undefined);
+  const [language, setLanguage] = useState<string | undefined>(undefined);
+  const [subjects, setSubjects] = useState<string[] | undefined>(undefined);
+  const [source, setSource] = useState<string | undefined>(undefined);
+  const [externalId, setExternalId] = useState<string | undefined>(undefined);
+
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupResults, setLookupResults] = useState<RealBookLookupResult[]>([]);
+  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const handleBookLookup = async () => {
+    const q = lookupQuery.trim() || title.trim();
+    if (!q) return;
+    setIsLookingUp(true);
+    setLookupError(null);
+    const { results, error } = await searchPublishedBooks(q);
+    setIsLookingUp(false);
+    if (error) {
+      setLookupError(error);
+      setLookupResults([]);
+    } else if (results.length === 0) {
+      setLookupError('No matching published books found. You can still enter details manually.');
+      setLookupResults([]);
+    } else {
+      setLookupResults(results);
+    }
+  };
+
+  const applyLookupResult = (r: RealBookLookupResult) => {
+    setTitle(r.title);
+    setAuthor(r.author);
+    if (r.suggestedGenre) setGenre(r.suggestedGenre);
+    if (r.description && !description.trim()) setDescription(r.description);
+    setIsbn(r.isbn || '');
+    setIsbn10(r.isbn10);
+    setIsbn13(r.isbn13);
+    setPublisher(r.publisher);
+    setPublishedDate(r.publishedDate);
+    setPageCount(r.pageCount);
+    setLanguage(r.language);
+    setSubjects(r.subjects);
+    setSource(r.source);
+    setExternalId(r.externalId);
+    setLookupResults([]);
+  };
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStage, setProcessingStage] = useState(0);
 
@@ -3080,9 +3258,8 @@ function ShareBookView({
 
   const finalSubmit = async () => {
     setIsSubmitting(true);
-    let finalImageUrl =
-      previewUrl ||
-      'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=600';
+    setSubmitError(null);
+    let finalImageUrl = previewUrl || COVER_FALLBACK_SVG;
 
     if (selectedFile && supabaseService.isConfigured()) {
       try {
@@ -3093,7 +3270,7 @@ function ShareBookView({
     }
 
     const newBook: BookItem = {
-      id: `ALM-2026-0${Math.floor(Math.random() * 900) + 100}`,
+      id: `ALM-2026-${Math.floor(Math.random() * 9000) + 1000}`,
       title: title.trim(),
       author: author.trim(),
       category: genre,
@@ -3112,6 +3289,16 @@ function ShareBookView({
       description:
         description.trim() ||
         'Shared via ALMANAK campus circulation. Ready for desk pickup.',
+      isbn: isbn.trim() || isbn13 || isbn10 || undefined,
+      isbn10,
+      isbn13,
+      publisher,
+      publishedDate,
+      pageCount,
+      language,
+      subjects,
+      source: source || 'Student Upload',
+      externalId,
       processingLog: {
         detected: true,
         backgroundRemoved: true,
@@ -3124,7 +3311,14 @@ function ShareBookView({
       aspectRatio: 'aspect-[3/4]',
     };
 
-    supabaseService.insertBook(newBook).catch(() => {});
+    if (supabaseService.isConfigured()) {
+      const insertRes = await supabaseService.insertBook(newBook);
+      if (insertRes.duplicate) {
+        setIsSubmitting(false);
+        setSubmitError(insertRes.message || 'This ISBN already exists in the catalogue.');
+        return;
+      }
+    }
     setIsSubmitting(false);
     onBookSubmitted(newBook, prefillBounty?.id);
   };
@@ -3212,6 +3406,51 @@ function ShareBookView({
 
       {!isProcessing && step === 2 && (
         <form onSubmit={simulatePipelineAndNext} className="space-y-4">
+          <div className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-4 space-y-2.5">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#2C1810]">
+              Auto-Fill Verified Details (Google Books / Open Library)
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Enter ISBN-13, ISBN-10, or Book Title..."
+                value={lookupQuery}
+                onChange={(e) => setLookupQuery(e.target.value)}
+                className="flex-1 bg-white border border-[#8C6D53]/40 rounded-xl px-3.5 py-2 text-sm font-medium"
+              />
+              <button
+                type="button"
+                disabled={isLookingUp}
+                onClick={handleBookLookup}
+                className="px-4 py-2 rounded-xl bg-[#3E2723] text-[#F5F2EC] text-xs font-bold uppercase tracking-wider disabled:opacity-60"
+              >
+                {isLookingUp ? 'Searching...' : 'Lookup'}
+              </button>
+            </div>
+            {lookupError && <p className="text-xs font-semibold text-amber-900">{lookupError}</p>}
+            {lookupResults.length > 0 && (
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pt-1">
+                {lookupResults.map((r) => (
+                  <button
+                    key={`${r.source}-${r.externalId}`}
+                    type="button"
+                    onClick={() => applyLookupResult(r)}
+                    className="w-full text-left p-2.5 rounded-xl bg-white hover:bg-[#EFE8DC] border border-[#8C6D53]/30 flex items-center justify-between gap-2 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold truncate">{r.title}</div>
+                      <div className="text-xs text-[#4A3B31] truncate">
+                        {r.author} {r.publishedDate ? `• ${r.publishedDate}` : ''}{' '}
+                        {r.isbn ? `• ISBN ${r.isbn}` : ''}
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold text-[#3E2723] shrink-0">Use →</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold uppercase mb-1">Book Title</label>
@@ -3324,6 +3563,12 @@ function ShareBookView({
             />
           </div>
 
+          {submitError && (
+            <div className="p-3.5 rounded-2xl bg-red-950/15 border border-red-900/30 text-sm font-bold text-red-900">
+              {submitError}
+            </div>
+          )}
+
           <div className="flex space-x-3 pt-2">
             <button
               type="button"
@@ -3372,6 +3617,12 @@ function ShareBookView({
               </p>
             </div>
           </div>
+
+          {submitError && (
+            <div className="p-3.5 rounded-2xl bg-red-950/15 border border-red-900/30 text-sm font-bold text-red-900">
+              {submitError}
+            </div>
+          )}
 
           <div className="flex space-x-3 pt-2">
             <button
