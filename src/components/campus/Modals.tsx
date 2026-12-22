@@ -107,18 +107,18 @@ export function BookDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto font-sans">
-      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-[2.5rem] max-w-3xl w-full p-7 md:p-10 space-y-6 shadow-2xl relative my-8 text-[#1E1410] max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto font-sans">
+      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-3xl sm:rounded-[2.5rem] max-w-3xl w-full p-4 sm:p-7 md:p-10 space-y-5 sm:space-y-6 shadow-2xl relative my-2 sm:my-8 text-[#1E1410] max-h-[92dvh] overflow-y-auto">
         <button
           onClick={onClose}
-          className="absolute top-6 right-6 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 transition-colors"
+          className="absolute top-3.5 right-3.5 sm:top-6 sm:right-6 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 transition-colors min-w-[40px] min-h-[40px] flex items-center justify-center"
           aria-label="Close book details"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex flex-col md:flex-row gap-8">
-          <div className="w-full md:w-64 aspect-[3/4] bg-[#2C221E]/10 rounded-3xl overflow-hidden border-2 border-[#8C6D53]/40 shadow-lg flex items-center justify-center shrink-0">
+        <div className="flex flex-col md:flex-row gap-5 sm:gap-8">
+          <div className="w-40 sm:w-52 md:w-64 mx-auto md:mx-0 aspect-[3/4] bg-[#2C221E]/10 rounded-2xl sm:rounded-3xl overflow-hidden border-2 border-[#8C6D53]/40 shadow-lg flex items-center justify-center shrink-0">
             <img
               src={book.processedImage}
               alt={book.title}
@@ -133,14 +133,14 @@ export function BookDetailModal({
             />
           </div>
 
-          <div className="space-y-5 flex-1">
+          <div className="space-y-4 sm:space-y-5 flex-1 min-w-0">
             <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
-                <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.16em] text-[#3E2723]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pr-10 sm:pr-8">
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#3E2723] break-words">
                   {book.genre} {book.semesterTag ? `• ${book.semesterTag}` : ''}
                 </span>
                 <span
-                  className={`px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold border ${
+                  className={`px-3 py-1 rounded-full text-xs sm:text-sm font-bold border ${
                     book.availability === 'Available'
                       ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
                       : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
@@ -149,24 +149,28 @@ export function BookDetailModal({
                   {book.availability}
                 </span>
               </div>
-              <h2 className="text-2xl md:text-3xl font-serif font-extrabold">{book.title}</h2>
-              <p className="text-base font-medium text-[#4A3B31]">by {book.author}</p>
+              <h2 className="text-[clamp(1.35rem,4.5vw,1.875rem)] font-serif font-extrabold break-words pr-6 md:pr-0">
+                {book.title}
+              </h2>
+              <p className="text-sm sm:text-base font-medium text-[#4A3B31] break-words">
+                by {book.author}
+              </p>
             </div>
 
-            <div className="space-y-2.5 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-4 text-sm shadow-inner font-medium">
-              <div className="flex justify-between gap-2">
+            <div className="space-y-2.5 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-3.5 sm:p-4 text-xs sm:text-sm shadow-inner font-medium">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-[#4A3B31]">Book Owner:</span>
-                <span className="font-bold text-right">{book.student}</span>
+                <span className="font-bold text-right break-words">{book.student}</span>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-[#4A3B31]">Physical Condition:</span>
-                <span className="font-bold text-right">{book.condition}</span>
+                <span className="font-bold text-right break-words">{book.condition}</span>
               </div>
-              <div className="flex justify-between gap-2">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-[#4A3B31]">Campus Meetup Spot:</span>
-                <span className="font-bold text-right flex items-center space-x-1">
-                  <MapPin className="w-4 h-4 text-[#8C6D53]" />
-                  <span>{book.pickupZone || CAMPUS_PICKUP_ZONES[0]}</span>
+                <span className="font-bold text-right flex items-center space-x-1 break-words max-w-full">
+                  <MapPin className="w-4 h-4 text-[#8C6D53] shrink-0" />
+                  <span className="break-words">{book.pickupZone || CAMPUS_PICKUP_ZONES[0]}</span>
                 </span>
               </div>
               <div className="flex justify-between gap-2">
@@ -276,18 +280,18 @@ export function BookDetailModal({
                       {borrowAllowed && (
                         <button
                           onClick={() => openRequestAs('Borrow')}
-                          className="flex-1 min-w-[160px] bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 px-4 rounded-2xl shadow-lg text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border border-[#8C6D53]/50 transition-all"
+                          className="w-full sm:flex-1 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 px-4 rounded-2xl shadow-lg text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border border-[#8C6D53]/50 transition-all min-h-[44px]"
                         >
-                          <BookOpen className="w-4 h-4 text-[#C19A6B]" />
+                          <BookOpen className="w-4 h-4 text-[#C19A6B] shrink-0" />
                           <span>Request to Borrow</span>
                         </button>
                       )}
                       {exchangeAllowed && (
                         <button
                           onClick={() => openRequestAs('Book Swap')}
-                          className="flex-1 min-w-[160px] bg-[#EFE8DC] hover:bg-[#E4D9C7] text-[#2C1810] font-bold py-3.5 px-4 rounded-2xl shadow-sm text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border-2 border-[#8C6D53]/50 transition-all"
+                          className="w-full sm:flex-1 bg-[#EFE8DC] hover:bg-[#E4D9C7] text-[#2C1810] font-bold py-3.5 px-4 rounded-2xl shadow-sm text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border-2 border-[#8C6D53]/50 transition-all min-h-[44px]"
                         >
-                          <ArrowLeftRight className="w-4 h-4 text-[#3E2723]" />
+                          <ArrowLeftRight className="w-4 h-4 text-[#3E2723] shrink-0" />
                           <span>Propose Exchange</span>
                         </button>
                       )}
@@ -433,21 +437,21 @@ export function BookDetailModal({
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
               More books shared by {book.student.split(' ')[0]}
             </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-3">
               {studentBooks.slice(0, 6).map((b) => (
                 <div
                   key={b.id}
                   onClick={() => onSelectBook(b)}
-                  className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-3 flex items-center space-x-3 cursor-pointer hover:border-[#3E2723] transition-all"
+                  className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-3 flex items-center space-x-3 cursor-pointer hover:border-[#3E2723] transition-all min-w-0"
                 >
                   <img
                     src={b.processedImage}
-                    alt=""
-                    className="w-10 h-14 object-cover rounded-lg border border-[#8C6D53]/30"
+                    alt={b.title}
+                    className="w-10 h-14 object-cover rounded-lg border border-[#8C6D53]/30 shrink-0"
                   />
-                  <div className="overflow-hidden">
+                  <div className="min-w-0 flex-1">
                     <div className="text-sm font-bold truncate">{b.title}</div>
-                    <div className="text-xs text-[#4A3B31] font-semibold">{b.genre}</div>
+                    <div className="text-xs text-[#4A3B31] font-semibold truncate">{b.genre}</div>
                   </div>
                 </div>
               ))}
@@ -473,27 +477,29 @@ export function AdminOriginalModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 font-sans text-[#1E1410]">
-      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-[2.5rem] max-w-4xl w-full p-7 md:p-10 space-y-6 shadow-2xl relative max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-2 sm:p-4 font-sans text-[#1E1410]">
+      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-3xl sm:rounded-[2.5rem] max-w-4xl w-full p-4 sm:p-7 md:p-10 space-y-5 sm:space-y-6 shadow-2xl relative max-h-[92dvh] overflow-y-auto">
         <button
           onClick={onClose}
-          className="absolute top-6 right-6 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 transition-colors"
+          className="absolute top-3.5 right-3.5 sm:top-6 sm:right-6 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 transition-colors min-w-[40px] min-h-[40px] flex items-center justify-center"
           aria-label="Close review modal"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="space-y-1.5 pr-10">
+        <div className="space-y-1.5 pr-12">
           <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.16em] text-[#3E2723]">
             Admin Listing Review &amp; Quality Check
           </span>
-          <h2 className="text-2xl sm:text-3xl font-serif font-extrabold">{book.title}</h2>
-          <p className="text-sm text-[#4A3B31] font-medium">
+          <h2 className="text-[clamp(1.35rem,4.5vw,1.875rem)] font-serif font-extrabold break-words">
+            {book.title}
+          </h2>
+          <p className="text-xs sm:text-sm text-[#4A3B31] font-medium break-words">
             Listed by {book.student} • Meetup Spot: {book.pickupZone || CAMPUS_PICKUP_ZONES[0]}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
           <div className="space-y-2.5 bg-[#FAF6ED] p-4 rounded-3xl border border-[#8C6D53]/40 shadow-inner">
             <div className="flex items-center space-x-2 text-sm font-bold text-[#2C1810]">
               <Lock className="w-4 h-4" />
@@ -542,16 +548,16 @@ export function AdminOriginalModal({
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[#8C6D53]/40">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-3 pt-4 border-t border-[#8C6D53]/40">
           <button
             onClick={() => onDecision(book.id, 'Rejected', auditNote)}
-            className="px-5 py-3 rounded-2xl border-2 border-red-900/40 text-red-900 font-bold text-sm hover:bg-red-950/15"
+            className="w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-red-900/40 text-red-900 font-bold text-sm hover:bg-red-950/15 min-h-[44px]"
           >
             Reject Listing
           </button>
           <button
             onClick={() => onDecision(book.id, 'Approved', auditNote)}
-            className="px-6 py-3 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-sm uppercase tracking-wider shadow-lg flex items-center space-x-2"
+            className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-sm uppercase tracking-wider shadow-lg flex items-center justify-center space-x-2 min-h-[44px]"
           >
             <Check className="w-4 h-4" />
             <span>Approve Listing</span>
@@ -628,23 +634,23 @@ export function BookConciergeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 font-sans">
-      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-[2.5rem] max-w-2xl w-full p-6 md:p-8 space-y-5 shadow-2xl relative text-[#1E1410] flex flex-col h-[580px]">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-2 sm:p-4 font-sans">
+      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-3xl sm:rounded-[2.5rem] max-w-2xl w-full p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-5 shadow-2xl relative text-[#1E1410] flex flex-col h-[88dvh] sm:h-[580px]">
         <button
           onClick={onClose}
-          className="absolute top-6 right-6 p-2 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20"
+          className="absolute top-3.5 right-3.5 sm:top-6 sm:right-6 p-2 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 min-w-[40px] min-h-[40px] flex items-center justify-center"
           aria-label="Close book finder"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center space-x-3 pb-4 border-b border-[#8C6D53]/30">
-          <div className="w-10 h-10 rounded-2xl bg-[#3E2723] text-[#C19A6B] flex items-center justify-center shadow-md">
+        <div className="flex items-center space-x-3 pb-3 sm:pb-4 border-b border-[#8C6D53]/30 pr-12">
+          <div className="w-10 h-10 rounded-2xl bg-[#3E2723] text-[#C19A6B] flex items-center justify-center shadow-md shrink-0">
             <Sparkles className="w-5 h-5" />
           </div>
-          <div>
-            <h3 className="text-xl sm:text-2xl font-serif font-extrabold">Campus Book Finder</h3>
-            <p className="text-sm text-[#4A3B31] font-medium">
+          <div className="min-w-0">
+            <h3 className="text-lg sm:text-2xl font-serif font-extrabold truncate">Campus Book Finder</h3>
+            <p className="text-xs sm:text-sm text-[#4A3B31] font-medium truncate">
               Search books shared by students across campus meetup spots
             </p>
           </div>
@@ -717,11 +723,11 @@ export function BookConciergeModal({
             placeholder="Search by title, subject, genre, or author..."
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
-            className="flex-1 bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-2xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
+            className="flex-1 min-w-0 bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-2xl px-3.5 sm:px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
           />
           <button
             type="submit"
-            className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-5 py-3 rounded-2xl text-sm font-bold uppercase tracking-wider shadow-md"
+            className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-4 sm:px-5 py-3 rounded-2xl text-sm font-bold uppercase tracking-wider shadow-md shrink-0 min-h-[44px]"
           >
             Find
           </button>

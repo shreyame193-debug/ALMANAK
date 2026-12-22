@@ -22,6 +22,7 @@ export interface BookItem {
   uploadDate: string;
   student: string;
   studentEmail?: string;
+  ownerId?: string;
   description: string;
   pickupZone?: string;
   lendingMode?: LendingMode;
@@ -112,10 +113,14 @@ export interface ExchangeRequest {
   bookTitle: string;
   bookAuthor: string;
   bookImage: string;
+  ownerId?: string;
   ownerName: string;
   ownerEmail: string;
+  requesterId?: string;
   requesterName: string;
   requesterEmail: string;
+  requesterDepartment?: string;
+  requesterStudentId?: string;
   pickupZone: string;
   preferredSlot: string;
   exchangeType: 'Borrow' | 'Book Swap';
@@ -128,6 +133,7 @@ export interface ExchangeRequest {
   returnedAt?: string;
   offeredBookTitle?: string;
   createdAt: string;
+  updatedAt?: string;
   completedAt?: string;
 }
 

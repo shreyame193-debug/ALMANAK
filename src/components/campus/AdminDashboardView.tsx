@@ -210,19 +210,19 @@ export function AdminDashboardView({
   return (
     <div className="space-y-8 font-sans text-[#1E1410]">
       {/* Platform Overview Header */}
-      <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-6 sm:p-7 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
+      <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-4 sm:p-6 md:p-7 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3E2723]">
             ALMANAK Admin Supervision
           </span>
-          <h2 className="text-2xl sm:text-3xl font-serif font-extrabold">
+          <h2 className="text-[clamp(1.4rem,4.5vw,1.875rem)] font-serif font-extrabold leading-tight">
             Campus Book Exchange Operations
           </h2>
-          <p className="text-sm text-[#4A3B31] font-medium">
+          <p className="text-xs sm:text-sm text-[#4A3B31] font-medium">
             Supervise student book listings, approve or reject borrowing and exchange requests, monitor active handovers, and manage student access.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className="px-3.5 py-2 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/35 text-xs sm:text-sm font-bold text-[#2C1810]">
             {pendingListings.length} Listings Pending Review
           </span>
@@ -320,71 +320,71 @@ export function AdminDashboardView({
       </div>
 
       {/* Live Platform KPIs (Computed from Real Data) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 shadow-md space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#4A3B31]">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-md space-y-1 min-w-0">
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#4A3B31] block">
             Registered Students
           </span>
-          <div className="text-3xl sm:text-4xl font-serif font-extrabold">{registeredStudentsCount}</div>
+          <div className="text-2xl sm:text-4xl font-serif font-extrabold">{registeredStudentsCount}</div>
         </div>
-        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 shadow-md space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#4A3B31]">
+        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-md space-y-1 min-w-0">
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#4A3B31] block">
             Books Listed by Students
           </span>
-          <div className="text-3xl sm:text-4xl font-serif font-extrabold">{totalListedBooks}</div>
+          <div className="text-2xl sm:text-4xl font-serif font-extrabold">{totalListedBooks}</div>
         </div>
-        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 shadow-md space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-md space-y-1 min-w-0">
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-emerald-800 block">
             Available Books
           </span>
-          <div className="text-3xl sm:text-4xl font-serif font-extrabold text-emerald-800">
+          <div className="text-2xl sm:text-4xl font-serif font-extrabold text-emerald-800">
             {availableBooksCount}
           </div>
         </div>
-        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 shadow-md space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-md space-y-1 min-w-0">
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-800 block">
             Pending Borrow Requests
           </span>
-          <div className="text-3xl sm:text-4xl font-serif font-extrabold text-amber-800">
+          <div className="text-2xl sm:text-4xl font-serif font-extrabold text-amber-800">
             {pendingBorrowRequests.length}
           </div>
         </div>
-        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 shadow-md space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-md space-y-1 min-w-0">
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-800 block">
             Pending Exchange Requests
           </span>
-          <div className="text-3xl sm:text-4xl font-serif font-extrabold text-amber-800">
+          <div className="text-2xl sm:text-4xl font-serif font-extrabold text-amber-800">
             {pendingExchangeRequests.length}
           </div>
         </div>
-        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 shadow-md space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
+        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-md space-y-1 min-w-0">
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#3E2723] block">
             Active Borrowings
           </span>
-          <div className="text-3xl sm:text-4xl font-serif font-extrabold text-[#3E2723]">
+          <div className="text-2xl sm:text-4xl font-serif font-extrabold text-[#3E2723]">
             {activeBorrowings.length}
           </div>
         </div>
-        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 shadow-md space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-md space-y-1 min-w-0">
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-emerald-800 block">
             Completed Exchanges
           </span>
-          <div className="text-3xl sm:text-4xl font-serif font-extrabold text-emerald-800">
+          <div className="text-2xl sm:text-4xl font-serif font-extrabold text-emerald-800">
             {completedExchanges.length}
           </div>
         </div>
-        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 shadow-md space-y-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-red-900">
+        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-md space-y-1 min-w-0">
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-red-900 block">
             Overdue Returns
           </span>
-          <div className="text-3xl sm:text-4xl font-serif font-extrabold text-red-900">
+          <div className="text-2xl sm:text-4xl font-serif font-extrabold text-red-900">
             {overdueBorrowings.length}
           </div>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="flex items-center bg-white border-2 border-[#8C6D53]/40 p-2 rounded-2xl w-fit flex-wrap gap-2 shadow-sm">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center bg-white border-2 border-[#8C6D53]/40 p-2 rounded-2xl w-full lg:w-fit gap-1.5 sm:gap-2 shadow-sm">
         {[
           {
             id: 'requests',
@@ -406,14 +406,14 @@ export function AdminDashboardView({
             <button
               key={tab.id}
               onClick={() => setAdminTab(tab.id as any)}
-              className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center space-x-2 ${
+              className={`px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center sm:justify-start space-x-1.5 sm:space-x-2 min-h-[42px] min-w-0 ${
                 adminTab === tab.id
                   ? 'bg-[#3E2723] text-[#F5F2EC] shadow-md'
                   : 'text-[#2C1810] hover:bg-[#FAF6ED]'
               }`}
             >
-              <Icon className="w-4 h-4 text-[#C19A6B]" />
-              <span>
+              <Icon className="w-4 h-4 text-[#C19A6B] shrink-0" />
+              <span className="truncate">
                 {tab.label} {tab.count !== undefined && `(${tab.count})`}
               </span>
             </button>
@@ -423,7 +423,7 @@ export function AdminDashboardView({
 
       {/* SECTION 1: REQUEST MANAGEMENT */}
       {adminTab === 'requests' && (
-        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-7 space-y-6 shadow-xl">
+        <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-4 sm:p-7 space-y-5 sm:space-y-6 shadow-xl">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#8C6D53]/30">
             <div className="space-y-1">
               <h3 className="text-2xl font-serif font-extrabold">
@@ -557,7 +557,7 @@ export function AdminDashboardView({
                     )}
 
                     {req.status === 'Approved for Pickup' && (
-                      <div className="flex flex-wrap items-center gap-2.5 bg-white p-2.5 rounded-2xl border border-[#8C6D53]/40">
+                      <div className="w-full sm:w-auto flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-2xl border border-[#8C6D53]/40">
                         <span className="text-sm font-mono font-extrabold px-2 text-[#2C1810]">
                           PIN #{req.pickupPin}
                         </span>
@@ -569,13 +569,13 @@ export function AdminDashboardView({
                           onChange={(e) =>
                             setPinInputs((prev) => ({ ...prev, [req.id]: e.target.value }))
                           }
-                          className="w-28 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-lg px-3 py-2 text-sm font-mono font-bold text-center"
+                          className="w-24 sm:w-28 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-lg px-3 py-2 text-sm font-mono font-bold text-center"
                         />
                         <button
                           onClick={() => onCompleteHandover(req.id, pinInputs[req.id])}
-                          className="bg-emerald-800 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-sm flex items-center space-x-1.5"
+                          className="flex-1 sm:flex-initial bg-emerald-800 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm flex items-center justify-center space-x-1.5 min-h-[42px]"
                         >
-                          <CheckCircle2 className="w-4 h-4" />
+                          <CheckCircle2 className="w-4 h-4 shrink-0" />
                           <span>Confirm Handover</span>
                         </button>
                       </div>
@@ -608,21 +608,66 @@ export function AdminDashboardView({
         <div className="space-y-6">
           {dbStudents.length > 0 && (
             <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl overflow-hidden shadow-xl">
-              <div className="p-6 sm:p-7 border-b border-[#8C6D53]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="space-y-1">
-                  <h3 className="text-2xl font-serif font-extrabold">
+              <div className="p-4 sm:p-6 md:p-7 border-b border-[#8C6D53]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-1 min-w-0">
+                  <h3 className="text-xl sm:text-2xl font-serif font-extrabold">
                     Registered Campus Students (`public.students`)
                   </h3>
-                  <p className="text-sm text-[#4A3B31] font-medium">
+                  <p className="text-xs sm:text-sm text-[#4A3B31] font-medium">
                     View eligible campus students, check verification status, and manage platform access.
                   </p>
                 </div>
-                <span className="px-4 py-2 bg-[#EFE8DC] text-[#2C1810] rounded-full text-sm font-bold border border-[#8C6D53]/40 w-fit">
+                <span className="px-4 py-2 bg-[#EFE8DC] text-[#2C1810] rounded-full text-xs sm:text-sm font-bold border border-[#8C6D53]/40 w-fit shrink-0">
                   {dbStudents.length} Students
                 </span>
               </div>
 
-              <div className="overflow-x-auto max-h-[460px]">
+              {/* Mobile Student Cards */}
+              <div className="md:hidden divide-y divide-[#8C6D53]/20 max-h-[520px] overflow-y-auto">
+                {dbStudents.map((st) => (
+                  <div key={`mob-${st.ctid}`} className="p-4 space-y-2.5 text-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-base truncate">{st.full_name || 'Unnamed Student'}</div>
+                        <div className="font-mono text-xs text-[#4A3B31]">{st.usn || '—'}</div>
+                      </div>
+                      {st.is_dropout ? (
+                        <span className="px-2.5 py-1 rounded-full text-xs bg-red-950/15 text-red-900 font-bold shrink-0">
+                          Ineligible
+                        </span>
+                      ) : st.auth_user_id ? (
+                        <span className="px-2.5 py-1 rounded-full text-xs bg-emerald-950/15 text-emerald-900 font-bold shrink-0">
+                          Verified
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-full text-xs bg-amber-950/15 text-amber-900 font-bold shrink-0">
+                          Awaiting Signup
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs font-mono text-[#4A3B31] break-all">
+                      {st.has_valid_email ? st.email : 'Missing / Invalid Email'}
+                    </div>
+                    <div className="text-xs text-[#4A3B31]">
+                      {st.department || '—'} {st.semester ? `• Sem ${st.semester}` : ''} • Arrears: {st.arrears || '0'}
+                    </div>
+                    {!st.is_dropout && st.has_valid_email && onToggleDbStudentAccess && (
+                      <button
+                        onClick={() => onToggleDbStudentAccess(st.email, !st.is_account_active)}
+                        className={`w-full py-2 rounded-xl text-xs font-bold border min-h-[40px] ${
+                          st.is_account_active
+                            ? 'bg-white text-red-900 border-red-900/30'
+                            : 'bg-[#3E2723] text-[#F5F2EC] border-[#3E2723]'
+                        }`}
+                      >
+                        {st.is_account_active ? 'Revoke Access' : 'Restore Access'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto max-h-[460px]">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead className="sticky top-0 bg-[#EFE8DC] border-b border-[#8C6D53]/30 text-xs font-extrabold uppercase tracking-wider text-[#2C1810]">
                     <tr>
@@ -826,12 +871,12 @@ export function AdminDashboardView({
       {/* SECTION 3: BOOK LISTINGS */}
       {adminTab === 'listings' && (
         <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl overflow-hidden shadow-xl">
-          <div className="p-6 sm:p-7 border-b border-[#8C6D53]/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h3 className="text-2xl font-serif font-extrabold">
+          <div className="p-4 sm:p-6 md:p-7 border-b border-[#8C6D53]/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <h3 className="text-xl sm:text-2xl font-serif font-extrabold">
                 Student Book Listings &amp; Moderation
               </h3>
-              <p className="text-sm text-[#4A3B31] font-medium">
+              <p className="text-xs sm:text-sm text-[#4A3B31] font-medium">
                 Manage student-listed books, approve new submissions, monitor availability, and remove inappropriate or reported listings.
               </p>
             </div>
@@ -840,7 +885,7 @@ export function AdminDashboardView({
                 <button
                   key={status}
                   onClick={() => setListingFilter(status)}
-                  className={`px-4 py-2 rounded-full text-sm font-bold border transition-all ${
+                  className={`px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition-all min-h-[38px] ${
                     listingFilter === status
                       ? 'bg-[#3E2723] text-[#F5F2EC] border-[#3E2723]'
                       : 'bg-[#FAF6ED] text-[#1E1410] border-[#8C6D53]/40 hover:bg-[#EFE8DC]'
@@ -857,11 +902,97 @@ export function AdminDashboardView({
           </div>
 
           {filteredListings.length === 0 ? (
-            <div className="p-12 text-center text-[#4A3B31] text-base font-medium">
+            <div className="p-8 sm:p-12 text-center text-[#4A3B31] text-sm sm:text-base font-medium">
               No student book listings match this filter.
             </div>
           ) : (
-            <div className="overflow-x-auto max-h-[600px]">
+            <>
+              {/* Mobile Listing Cards */}
+              <div className="md:hidden divide-y divide-[#8C6D53]/20 max-h-[600px] overflow-y-auto">
+                {filteredListings.map((book) => (
+                  <div key={`mob-bk-${book.id}`} className="p-4 space-y-3">
+                    <div className="flex items-start space-x-3">
+                      <img
+                        src={book.processedImage}
+                        alt={book.title}
+                        loading="lazy"
+                        className="w-14 h-20 object-cover rounded-xl border border-[#8C6D53]/40 shrink-0"
+                      />
+                      <div className="space-y-1 flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                              book.status === 'Approved'
+                                ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
+                                : book.status === 'Rejected'
+                                ? 'bg-red-950/15 text-red-900 border-red-900/30'
+                                : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
+                            }`}
+                          >
+                            {book.status}
+                          </span>
+                          <span className="text-[11px] font-bold text-[#3E2723] bg-[#FAF6ED] px-2 py-0.5 rounded-full border border-[#8C6D53]/30">
+                            {book.genre}
+                          </span>
+                        </div>
+                        <div className="font-bold text-sm text-[#1E1410] break-words">{book.title}</div>
+                        <div className="text-xs text-[#4A3B31]">{book.author}</div>
+                        <div className="text-xs text-[#4A3B31] truncate">
+                          Owner: {book.student} • {book.availability}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        onClick={() => onInspectOriginal(book)}
+                        className="flex-1 bg-[#3E2723] text-[#F5F2EC] px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 min-h-[40px]"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-[#C19A6B]" />
+                        <span>Review</span>
+                      </button>
+                      {book.status === 'Pending Review' && (
+                        <>
+                          <button
+                            onClick={() =>
+                              onUpdateBookStatus(
+                                book.id,
+                                'Approved',
+                                'Listing approved for student borrowing and exchange.'
+                              )
+                            }
+                            className="flex-1 bg-emerald-800 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-center space-x-1 min-h-[40px]"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Approve</span>
+                          </button>
+                          <button
+                            onClick={() =>
+                              onUpdateBookStatus(
+                                book.id,
+                                'Rejected',
+                                'Please upload a clearer photo and accurate book details.'
+                              )
+                            }
+                            className="bg-amber-950/15 text-amber-900 border border-amber-900/30 px-3 py-2 rounded-xl text-xs font-bold min-h-[40px]"
+                            title="Reject listing"
+                          >
+                            <XCircle className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
+                      <button
+                        onClick={() => onDeleteBook(book.id)}
+                        className="bg-red-900/15 text-red-900 border border-red-900/30 px-3 py-2 rounded-xl text-xs font-bold min-h-[40px]"
+                        title="Remove listing"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto max-h-[600px]">
               <table className="w-full text-left border-collapse">
                 <thead className="sticky top-0 bg-[#EFE8DC] border-b border-[#8C6D53]/30 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#2C1810]">
                   <tr>
@@ -980,6 +1111,7 @@ export function AdminDashboardView({
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       )}
@@ -987,21 +1119,21 @@ export function AdminDashboardView({
       {/* SECTION 4: BORROWING MANAGEMENT */}
       {adminTab === 'borrowings' && (
         <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl overflow-hidden shadow-xl">
-          <div className="p-6 sm:p-7 border-b border-[#8C6D53]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <h3 className="text-2xl font-serif font-extrabold">
+          <div className="p-4 sm:p-6 md:p-7 border-b border-[#8C6D53]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <h3 className="text-xl sm:text-2xl font-serif font-extrabold">
                 Peer Borrowing Transactions &amp; Return Tracking
               </h3>
-              <p className="text-sm text-[#4A3B31] font-medium">
+              <p className="text-xs sm:text-sm text-[#4A3B31] font-medium">
                 Monitor active student borrowings, 14-day target return dates, overdue flags, and confirmed returns to owners.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <span className="px-4 py-2 bg-[#EFE8DC] text-[#2C1810] rounded-full text-sm font-bold border border-[#8C6D53]/40">
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <span className="px-4 py-2 bg-[#EFE8DC] text-[#2C1810] rounded-full text-xs sm:text-sm font-bold border border-[#8C6D53]/40">
                 {activeBorrowings.length} Active
               </span>
               {overdueBorrowings.length > 0 && (
-                <span className="px-4 py-2 bg-red-950/15 text-red-900 rounded-full text-sm font-bold border border-red-900/30 flex items-center space-x-1.5">
+                <span className="px-4 py-2 bg-red-950/15 text-red-900 rounded-full text-xs sm:text-sm font-bold border border-red-900/30 flex items-center space-x-1.5">
                   <AlertTriangle className="w-4 h-4" />
                   <span>{overdueBorrowings.length} Overdue</span>
                 </span>
@@ -1010,11 +1142,76 @@ export function AdminDashboardView({
           </div>
 
           {borrowTransactions.length === 0 ? (
-            <div className="p-12 text-center text-[#4A3B31] text-base font-medium">
+            <div className="p-8 sm:p-12 text-center text-[#4A3B31] text-sm sm:text-base font-medium">
               No borrowing transactions have been recorded yet.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              {/* Mobile Borrowing Cards */}
+              <div className="md:hidden divide-y divide-[#8C6D53]/20">
+                {borrowTransactions.map((req) => {
+                  const due = req.dueDate || addDaysIso(req.createdAt, 14);
+                  const isReturned = req.status === 'Returned' || Boolean(req.returnedAt);
+                  const isActive =
+                    !isReturned &&
+                    (req.status === 'Approved for Pickup' ||
+                      req.status === 'Completed' ||
+                      req.status === 'Return Requested');
+                  const isOverdue = isActive && due < todayIso;
+                  return (
+                    <div key={`mob-br-${req.id}`} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm break-words">{req.bookTitle}</div>
+                          <div className="text-xs text-[#4A3B31]">{req.bookAuthor}</div>
+                        </div>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ${
+                            isReturned
+                              ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
+                              : req.status === 'Return Requested'
+                              ? 'bg-amber-950/20 text-amber-950 border-amber-900/40'
+                              : isOverdue
+                              ? 'bg-red-950/15 text-red-900 border-red-900/30'
+                              : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
+                          }`}
+                        >
+                          {isReturned
+                            ? 'Returned'
+                            : req.status === 'Return Requested'
+                            ? 'Return Requested'
+                            : isOverdue
+                            ? 'Overdue'
+                            : req.status}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[#221814] font-semibold">
+                        {req.requesterName} → {req.ownerName}
+                      </div>
+                      <div className="text-xs text-[#4A3B31]">
+                        {req.pickupZone} • Requested {req.createdAt} •{' '}
+                        {req.returnedAt ? `Returned ${req.returnedAt}` : `Target Return ${due}`}
+                      </div>
+                      {req.returnNote && (
+                        <div className="text-xs text-amber-950 bg-amber-950/10 rounded-xl p-2 border border-amber-900/20">
+                          Return note: &ldquo;{req.returnNote}&rdquo;
+                        </div>
+                      )}
+                      {(req.status === 'Completed' || req.status === 'Return Requested') &&
+                        !isReturned && (
+                          <button
+                            onClick={() => onMarkBorrowReturned(req.id)}
+                            className="w-full bg-[#3E2723] text-[#F5F2EC] py-2.5 rounded-xl text-xs font-bold min-h-[42px]"
+                          >
+                            {req.status === 'Return Requested' ? 'Confirm Return' : 'Mark Returned'}
+                          </button>
+                        )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-[#3E2723]/10 border-b border-[#8C6D53]/30 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#2C1810]">
@@ -1101,6 +1298,7 @@ export function AdminDashboardView({
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       )}
@@ -1108,27 +1306,73 @@ export function AdminDashboardView({
       {/* SECTION 5: EXCHANGE MANAGEMENT */}
       {adminTab === 'exchanges' && (
         <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl overflow-hidden shadow-xl">
-          <div className="p-6 sm:p-7 border-b border-[#8C6D53]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <h3 className="text-2xl font-serif font-extrabold">
+          <div className="p-4 sm:p-6 md:p-7 border-b border-[#8C6D53]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <h3 className="text-xl sm:text-2xl font-serif font-extrabold">
                 Peer-to-Peer Book Exchange Monitor
               </h3>
-              <p className="text-sm text-[#4A3B31] font-medium">
+              <p className="text-xs sm:text-sm text-[#4A3B31] font-medium">
                 Track proposed student book swaps, offered trade titles, campus meetup locations, and exchange completions.
               </p>
             </div>
-            <span className="px-4 py-2 bg-emerald-950/15 text-emerald-900 rounded-full text-sm font-bold border border-emerald-900/30 flex items-center space-x-1.5 w-fit">
+            <span className="px-4 py-2 bg-emerald-950/15 text-emerald-900 rounded-full text-xs sm:text-sm font-bold border border-emerald-900/30 flex items-center space-x-1.5 w-fit shrink-0">
               <ArrowLeftRight className="w-4 h-4" />
               <span>{completedExchanges.length} Completed Exchanges</span>
             </span>
           </div>
 
           {exchangeTransactions.length === 0 ? (
-            <div className="p-12 text-center text-[#4A3B31] text-base font-medium">
+            <div className="p-8 sm:p-12 text-center text-[#4A3B31] text-sm sm:text-base font-medium">
               No peer book exchanges have been proposed yet.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              {/* Mobile Exchange Cards */}
+              <div className="md:hidden divide-y divide-[#8C6D53]/20">
+                {exchangeTransactions.map((req) => (
+                  <div key={`mob-ex-${req.id}`} className="p-4 space-y-2.5">
+                    <div className="flex items-start space-x-3">
+                      <img
+                        src={req.bookImage}
+                        alt=""
+                        className="w-12 h-16 object-cover rounded-lg border border-[#8C6D53]/40 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-mono text-[#4A3B31]">{req.id}</span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                              req.status === 'Completed'
+                                ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
+                                : req.status === 'Declined'
+                                ? 'bg-red-950/15 text-red-900 border-red-900/30'
+                                : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </div>
+                        <div className="text-sm font-bold text-[#1E1410] break-words">{req.bookTitle}</div>
+                        <div className="text-xs text-[#4A3B31]">{req.bookAuthor}</div>
+                        {req.offeredBookTitle && (
+                          <div className="text-xs font-semibold text-[#3E2723]">
+                            Trade Offer: {req.offeredBookTitle}
+                          </div>
+                        )}
+                        <div className="text-xs font-semibold">
+                          Owner: {req.ownerName} • Proposer: {req.requesterName}
+                        </div>
+                        <div className="text-xs text-[#4A3B31]">
+                          {req.pickupZone} • {req.preferredSlot}
+                          {req.pickupPin ? ` • PIN #${req.pickupPin}` : ''}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-[#3E2723]/10 border-b border-[#8C6D53]/30 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#2C1810]">
@@ -1193,6 +1437,7 @@ export function AdminDashboardView({
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       )}
@@ -1200,7 +1445,7 @@ export function AdminDashboardView({
       {/* SECTION 6: REPORTS, ANALYTICS & CAMPUS UPDATES */}
       {adminTab === 'analytics' && (
         <div className="space-y-6">
-          <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-8 space-y-6 shadow-xl">
+          <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-xl">
             <div className="space-y-1">
               <h3 className="text-2xl font-serif font-extrabold">
                 Platform Participation &amp; Sharing Reports

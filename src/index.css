@@ -12,14 +12,28 @@
     --burgundy-accent: #6B2D3E;
   }
 
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     background-color: #F4EDE4;
     color: #1E1410;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    font-size: 16px;
+    font-size: clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    min-width: 320px;
+  }
+
+  img, svg, video {
+    max-width: 100%;
   }
 
   h1, h2, h3, .font-display {
@@ -75,6 +89,23 @@
     letter-spacing: 1em;
     margin-top: 1rem;
     opacity: 0.6;
+  }
+
+  /* Hide scrollbar for smooth horizontal genre/chip strips while keeping scroll functional */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  /* Mobile safe-area spacing for notches & rounded home bars */
+  .pb-safe-bottom {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  .main-mobile-pad {
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
   }
 }
 

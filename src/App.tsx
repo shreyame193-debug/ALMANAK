@@ -25,6 +25,7 @@ import {
   Mail,
   MapPin,
   Megaphone,
+  Menu,
   MessageSquare,
   Pencil,
   PlusCircle,
@@ -39,6 +40,7 @@ import {
   Tv,
   User,
   UserPlus,
+  X,
   XCircle,
 } from 'lucide-react';
 import { AdminDashboardView } from '@/components/campus/AdminDashboardView';
@@ -182,6 +184,7 @@ export function App() {
   const [adminInspectBook, setAdminInspectBook] = useState<BookItem | null>(null);
   const [isConciergeOpen, setIsConciergeOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
@@ -857,9 +860,9 @@ export function App() {
     >
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 bg-[#2C221E] text-[#F5F2EC] border border-[#5C4033] px-5 py-3.5 rounded-2xl shadow-2xl text-sm font-sans font-semibold tracking-wide flex items-center space-x-2">
-          <Sparkles className="w-4 h-4 text-[#C19A6B]" />
-          <span>{toastMessage}</span>
+        <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-6 left-3 right-3 sm:left-auto sm:right-6 z-50 bg-[#2C221E] text-[#F5F2EC] border border-[#5C4033] px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl shadow-2xl text-xs sm:text-sm font-sans font-semibold tracking-wide flex items-center space-x-2 max-w-md sm:max-w-sm">
+          <Sparkles className="w-4 h-4 text-[#C19A6B] shrink-0" />
+          <span className="min-w-0 break-words">{toastMessage}</span>
         </div>
       )}
 
@@ -876,20 +879,23 @@ export function App() {
               : 'bg-[#FAF6ED]/95 border-[#D8CEBC]'
           }`}
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-3">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-[4rem] sm:h-20 py-2 flex items-center justify-between gap-2 sm:gap-3">
             {/* Brand Logo */}
             <div
-              className="flex items-center space-x-3 cursor-pointer shrink-0"
-              onClick={() =>
-                setCurrentView(currentUser.role === 'admin' ? 'admin' : 'home')
-              }
+              className="flex items-center space-x-2 sm:space-x-3 cursor-pointer min-w-0"
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                setCurrentView(currentUser.role === 'admin' ? 'admin' : 'home');
+              }}
             >
-              <div className="w-11 h-11 rounded-2xl flex items-center justify-center shadow-lg border border-[#8C6D53]/40 bg-[#3E2723] text-[#F5F2EC]">
-                <BookOpen className="w-5 h-5 text-[#C19A6B]" />
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg border border-[#8C6D53]/40 bg-[#3E2723] text-[#F5F2EC] shrink-0">
+                <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-[#C19A6B]" />
               </div>
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-serif font-extrabold tracking-wider">ALMANAK</h1>
-                <p className="text-xs font-sans tracking-[0.14em] uppercase font-bold text-[#4A3B31]">
+              <div className="min-w-0">
+                <h1 className="text-lg sm:text-3xl font-serif font-extrabold tracking-wider truncate">
+                  ALMANAK
+                </h1>
+                <p className="hidden min-[380px]:block text-[10px] sm:text-xs font-sans tracking-[0.1em] sm:tracking-[0.14em] uppercase font-bold opacity-75 truncate">
                   {currentUser.role === 'admin'
                     ? 'Platform Admin Supervision'
                     : 'Campus Book Exchange'}
@@ -897,7 +903,7 @@ export function App() {
               </div>
             </div>
 
-            {/* Navigation Tabs */}
+            {/* Desktop Navigation Tabs */}
             <nav
               className={`hidden lg:flex items-center space-x-1 p-1.5 rounded-full border ${
                 isDarkTheme
@@ -939,17 +945,21 @@ export function App() {
             </nav>
 
             {/* Right Actions */}
-            <div className="flex items-center space-x-2.5">
+            <div className="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
               {currentUser.role === 'student' && (
                 <>
                   <button
-                    onClick={() => setIsConciergeOpen(true)}
-                    className={`p-2.5 rounded-2xl transition-all border flex items-center space-x-1.5 text-sm font-sans font-bold ${
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsConciergeOpen(true);
+                    }}
+                    className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl transition-all border flex items-center space-x-1.5 text-sm font-sans font-bold min-h-[40px] min-w-[40px] justify-center ${
                       isDarkTheme
                         ? 'bg-white/10 text-white border-white/20 hover:bg-white/20'
                         : 'bg-amber-950/10 text-[#3E2723] border-[#8C6D53]/40 hover:bg-amber-950/20'
                     }`}
                     title="Campus Book Finder"
+                    aria-label="Open Campus Book Finder"
                   >
                     <Sparkles className="w-4 h-4 text-[#C19A6B]" />
                     <span className="hidden xl:inline">Book Finder</span>
@@ -957,13 +967,14 @@ export function App() {
 
                   <button
                     onClick={() => {
+                      setIsMobileMenuOpen(false);
                       setPrefillBounty(null);
                       setCurrentView('share');
                     }}
-                    className="px-4 py-2.5 rounded-2xl text-sm font-sans font-bold shadow-md hover:shadow-lg transition-all flex items-center space-x-1.5 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC]"
+                    className="hidden sm:flex px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl text-sm font-sans font-bold shadow-md hover:shadow-lg transition-all items-center space-x-1.5 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] min-h-[40px]"
                   >
                     <PlusCircle className="w-4 h-4 text-[#C19A6B]" />
-                    <span className="hidden sm:inline">List a Book</span>
+                    <span>List a Book</span>
                   </button>
                 </>
               )}
@@ -972,15 +983,17 @@ export function App() {
               <div className="relative">
                 <button
                   onClick={() => {
+                    setIsMobileMenuOpen(false);
                     setIsNotifOpen((prev) => !prev);
                     if (!isNotifOpen) markAllRead();
                   }}
-                  className={`p-2.5 rounded-2xl relative transition-all border ${
+                  className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl relative transition-all border min-h-[40px] min-w-[40px] flex items-center justify-center ${
                     isDarkTheme
                       ? 'bg-white/10 text-white border-white/20'
                       : 'bg-[#EFE8DC] text-[#3E2723] border-[#8C6D53]/40'
                   }`}
                   title="Campus Notifications"
+                  aria-label="Notifications"
                 >
                   <Bell className="w-4 h-4" />
                   {unreadCount > 0 && (
@@ -991,7 +1004,7 @@ export function App() {
                 </button>
 
                 {isNotifOpen && (
-                  <div className="absolute right-0 mt-3 w-80 bg-white text-[#1E1410] border-2 border-[#8C6D53]/50 rounded-3xl shadow-2xl p-4 space-y-3 z-50 font-sans">
+                  <div className="fixed inset-x-3 top-[4.5rem] sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-3 sm:w-80 bg-white text-[#1E1410] border-2 border-[#8C6D53]/50 rounded-3xl shadow-2xl p-4 space-y-3 z-50 font-sans">
                     <div className="flex items-center justify-between pb-2 border-b border-[#8C6D53]/25">
                       <span className="text-sm font-extrabold uppercase tracking-wider">
                         Campus Alerts
@@ -1015,10 +1028,10 @@ export function App() {
                             className="p-3 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/25 space-y-1"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-bold">{n.title}</span>
+                              <span className="text-sm font-bold min-w-0 break-words">{n.title}</span>
                               <span className="text-xs text-[#4A3B31] shrink-0">{n.time}</span>
                             </div>
-                            <p className="text-xs sm:text-sm text-[#221814] leading-snug">{n.message}</p>
+                            <p className="text-xs sm:text-sm text-[#221814] leading-snug break-words">{n.message}</p>
                           </div>
                         ))
                       )}
@@ -1027,16 +1040,33 @@ export function App() {
                 )}
               </div>
 
-              {/* User Profile & Logout */}
-              <div className="flex items-center space-x-2.5 pl-2.5 border-l border-current/20">
-                <div className="text-right hidden sm:block">
+              {/* Mobile Menu Toggle (< lg) */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsNotifOpen(false);
+                  setIsMobileMenuOpen((prev) => !prev);
+                }}
+                className={`lg:hidden p-2 rounded-xl border min-h-[40px] min-w-[40px] flex items-center justify-center ${
+                  isDarkTheme
+                    ? 'bg-white/10 text-white border-white/20'
+                    : 'bg-[#EFE8DC] text-[#3E2723] border-[#8C6D53]/40'
+                }`}
+                aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              >
+                {isMobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              </button>
+
+              {/* User Profile & Logout (desktop/tablet) */}
+              <div className="hidden lg:flex items-center space-x-2.5 pl-2.5 border-l border-current/20">
+                <div className="text-right">
                   <div className="text-sm font-sans font-bold flex items-center justify-end space-x-1">
                     <span>{currentUser.name}</span>
                     {activeScholar?.verified && (
                       <ShieldCheck className="w-4 h-4 text-emerald-600" />
                     )}
                   </div>
-                  <div className="text-xs text-[#4A3B31] uppercase font-mono tracking-wider font-bold">
+                  <div className="text-xs opacity-75 uppercase font-mono tracking-wider font-bold">
                     {currentUser.role === 'admin'
                       ? 'Platform Admin'
                       : activeScholar?.studentId || currentUser.studentId || 'Student'}
@@ -1052,11 +1082,87 @@ export function App() {
               </div>
             </div>
           </div>
+
+          {/* Mobile Slide-Down Drawer */}
+          {isMobileMenuOpen && (
+            <div className="lg:hidden border-t border-[#8C6D53]/30 bg-[#FAF6ED] text-[#1E1410] px-4 py-4 space-y-3 shadow-xl font-sans">
+              <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#EFE8DC] border border-[#8C6D53]/35">
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold truncate flex items-center space-x-1.5">
+                    <span className="truncate">{currentUser.name}</span>
+                    {activeScholar?.verified && (
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                    )}
+                  </div>
+                  <div className="text-xs font-mono text-[#4A3B31] truncate">
+                    {currentUser.role === 'admin'
+                      ? `Platform Admin • ${currentUser.email}`
+                      : `${activeScholar?.studentId || currentUser.studentId || 'Student'} • ${currentUser.email}`}
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="px-3 py-2 rounded-xl bg-red-950/15 text-red-900 border border-red-900/30 text-xs font-bold flex items-center space-x-1 shrink-0 min-h-[40px]"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+
+              {currentUser.role === 'student' && (
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'home', label: 'Discover Books', icon: Grid },
+                    { id: 'explore', label: 'Browse & Requests', icon: Compass },
+                    { id: 'shelf', label: 'My Books & Activity', icon: BookMarked },
+                    { id: 'salon', label: 'Community', icon: MessageSquare },
+                  ].map((tab) => {
+                    const Icon = tab.icon;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => {
+                          setCurrentView(tab.id as any);
+                          setIsMobileMenuOpen(false);
+                        }}
+                        className={`p-3 rounded-2xl text-xs font-bold flex items-center space-x-2 border min-h-[44px] ${
+                          currentView === tab.id
+                            ? 'bg-[#3E2723] text-[#F5F2EC] border-[#3E2723]'
+                            : 'bg-white text-[#1E1410] border-[#8C6D53]/35'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 text-[#C19A6B] shrink-0" />
+                        <span className="truncate">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    onClick={() => {
+                      setPrefillBounty(null);
+                      setCurrentView('share');
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="col-span-2 p-3 rounded-2xl text-xs font-extrabold uppercase tracking-wider bg-[#C19A6B] text-[#221814] flex items-center justify-center space-x-2 min-h-[44px]"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    <span>List a Book You Own</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </header>
       )}
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 lg:pb-8">
+      <main
+        className={`flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 ${
+          currentUser?.role === 'student' ? 'main-mobile-pad lg:pb-8' : 'pb-10'
+        }`}
+      >
         {isAuthChecking && (
           <div className="py-24 flex flex-col items-center justify-center space-y-3 font-sans text-[#3E2723]">
             <Loader2 className="w-8 h-8 animate-spin text-[#8C6D53]" />
@@ -1378,25 +1484,40 @@ export function App() {
 
       {/* Mobile Bottom Navigation for Students */}
       {currentUser?.role === 'student' && (
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FAF6ED]/95 backdrop-blur-md border-t border-[#C8BCAB] px-2 py-2 flex items-center justify-around font-sans text-[#1E1410]">
+        <nav
+          className={`lg:hidden fixed bottom-0 inset-x-0 z-40 backdrop-blur-md border-t px-1.5 pt-1.5 pb-safe-bottom flex items-center justify-around font-sans ${
+            isDarkTheme
+              ? 'bg-[#17121E]/95 border-white/15 text-white'
+              : 'bg-[#FAF6ED]/95 border-[#C8BCAB] text-[#1E1410]'
+          }`}
+        >
           {[
             { id: 'home', label: 'Discover', icon: Grid },
             { id: 'explore', label: 'Browse', icon: Compass },
+            { id: 'share', label: 'List', icon: PlusCircle },
             { id: 'shelf', label: 'My Books', icon: BookMarked },
-            { id: 'salon', label: 'Community', icon: MessageSquare },
+            { id: 'salon', label: 'Feed', icon: MessageSquare },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = currentView === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => setCurrentView(tab.id as any)}
-                className={`flex flex-col items-center px-3 py-1.5 rounded-xl text-xs font-bold ${
-                  active ? 'bg-[#3E2723] text-[#F5F2EC]' : 'text-[#3E2723]'
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  if (tab.id === 'share') setPrefillBounty(null);
+                  setCurrentView(tab.id as any);
+                }}
+                className={`flex flex-col items-center justify-center px-2 py-1.5 rounded-xl text-[11px] font-bold min-h-[44px] flex-1 max-w-[76px] transition-colors ${
+                  active
+                    ? 'bg-[#3E2723] text-[#F5F2EC]'
+                    : isDarkTheme
+                    ? 'text-white/85'
+                    : 'text-[#3E2723]'
                 }`}
               >
-                <Icon className="w-4 h-4 mb-0.5" />
-                <span>{tab.label}</span>
+                <Icon className="w-4 h-4 mb-0.5 shrink-0" />
+                <span className="truncate max-w-full">{tab.label}</span>
               </button>
             );
           })}
@@ -1405,7 +1526,9 @@ export function App() {
 
       {/* Footer */}
       <footer
-        className={`border-t py-10 mt-12 text-center text-sm space-y-2.5 font-sans transition-colors ${
+        className={`border-t py-8 sm:py-10 px-4 mt-8 sm:mt-12 text-center text-xs sm:text-sm space-y-2.5 font-sans transition-colors ${
+          currentUser?.role === 'student' ? 'pb-24 lg:pb-10' : ''
+        } ${
           isDarkTheme
             ? 'bg-black/30 border-white/15'
             : 'bg-[#EFE8DC] border-[#C8BCAB]'
@@ -1473,41 +1596,41 @@ function WelcomeView({
   liveStats: { approvedBooks: number; verifiedScholars: number; completedExchanges: number };
 }) {
   return (
-    <div className="max-w-5xl mx-auto py-10 md:py-14 space-y-14 font-sans">
-      <div className="text-center space-y-5">
-        <div className="w-24 h-24 bg-[#3E2723] text-[#F5F2EC] rounded-3xl mx-auto flex items-center justify-center shadow-2xl border-2 border-[#8C6D53]">
-          <BookOpen className="w-12 h-12 text-[#C19A6B]" />
+    <div className="max-w-5xl mx-auto py-4 sm:py-10 md:py-14 space-y-8 sm:space-y-14 font-sans">
+      <div className="text-center space-y-4 sm:space-y-5">
+        <div className="w-16 h-16 sm:w-24 sm:h-24 bg-[#3E2723] text-[#F5F2EC] rounded-2xl sm:rounded-3xl mx-auto flex items-center justify-center shadow-2xl border-2 border-[#8C6D53]">
+          <BookOpen className="w-8 h-8 sm:w-12 sm:h-12 text-[#C19A6B]" />
         </div>
         <div>
-          <span className="inline-block px-4 py-1.5 bg-[#8C6D53]/20 text-[#2C1810] rounded-full text-xs sm:text-sm font-bold uppercase tracking-[0.2em] border border-[#8C6D53]/40">
+          <span className="inline-block px-3 sm:px-4 py-1.5 bg-[#8C6D53]/20 text-[#2C1810] rounded-full text-[11px] sm:text-sm font-bold uppercase tracking-[0.12em] sm:tracking-[0.2em] border border-[#8C6D53]/40">
             Campus Book Exchange • Read. Share. Exchange. Repeat.
           </span>
         </div>
-        <h1 className="text-5xl md:text-7xl font-serif font-extrabold tracking-tight text-[#1E1410]">
+        <h1 className="text-[clamp(2.25rem,8vw,4.5rem)] font-serif font-extrabold tracking-tight text-[#1E1410] leading-none">
           ALMANAK
         </h1>
-        <p className="text-xl sm:text-2xl font-serif font-bold text-[#2C1810] max-w-2xl mx-auto">
+        <p className="text-[clamp(1.15rem,3.6vw,1.5rem)] font-serif font-bold text-[#2C1810] max-w-2xl mx-auto px-1">
           Your next favourite book might be sitting on another student&apos;s shelf.
         </p>
-        <p className="text-base sm:text-lg text-[#31261E] max-w-2xl mx-auto leading-relaxed">
+        <p className="text-sm sm:text-lg text-[#31261E] max-w-2xl mx-auto leading-relaxed px-1">
           Discover books shared by your campus community. Borrow, exchange and pass on stories, knowledge and ideas.
         </p>
       </div>
 
       {/* Portal Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 max-w-3xl mx-auto">
         <div
           onClick={onSelectStudentLogin}
-          className="border-2 border-[#8C6D53]/50 hover:border-[#3E2723] bg-[#EFE8DC] p-8 rounded-[2.5rem] cursor-pointer transition-all space-y-4 shadow-xl group hover:-translate-y-1 text-center"
+          className="border-2 border-[#8C6D53]/50 hover:border-[#3E2723] bg-[#EFE8DC] p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] cursor-pointer transition-all space-y-3 sm:space-y-4 shadow-xl group hover:-translate-y-1 text-center"
         >
-          <div className="w-14 h-14 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-md">
-            <User className="w-7 h-7" />
+          <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-md">
+            <User className="w-6 h-6 sm:w-7 sm:h-7" />
           </div>
           <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#1E1410]">Student Portal</h3>
           <p className="text-sm sm:text-base text-[#31261E] leading-relaxed font-medium">
             Discover books listed by fellow students, share books you own, request to borrow, or propose book-for-book exchanges.
           </p>
-          <div className="text-sm font-bold text-[#2C1810] flex items-center justify-center space-x-1.5 pt-2">
+          <div className="text-sm font-bold text-[#2C1810] flex items-center justify-center space-x-1.5 pt-2 min-h-[44px]">
             <span>Enter Student Portal</span>
             <ArrowRight className="w-4 h-4" />
           </div>
@@ -1515,16 +1638,16 @@ function WelcomeView({
 
         <div
           onClick={onSelectAdminLogin}
-          className="border-2 border-[#8C6D53]/50 hover:border-[#3E2723] bg-[#EFE8DC] p-8 rounded-[2.5rem] cursor-pointer transition-all space-y-4 shadow-xl group hover:-translate-y-1 text-center"
+          className="border-2 border-[#8C6D53]/50 hover:border-[#3E2723] bg-[#EFE8DC] p-5 sm:p-8 rounded-3xl sm:rounded-[2.5rem] cursor-pointer transition-all space-y-3 sm:space-y-4 shadow-xl group hover:-translate-y-1 text-center"
         >
-          <div className="w-14 h-14 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-md">
-            <Shield className="w-7 h-7" />
+          <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[#3E2723] text-[#C19A6B] rounded-2xl flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-md">
+            <Shield className="w-6 h-6 sm:w-7 sm:h-7" />
           </div>
           <h3 className="text-2xl sm:text-3xl font-serif font-bold text-[#1E1410]">Admin Portal</h3>
           <p className="text-sm sm:text-base text-[#31261E] leading-relaxed font-medium">
             Supervise student listings, review and process borrowing and exchange requests, monitor active handovers, and manage student access.
           </p>
-          <div className="text-sm font-bold text-[#2C1810] flex items-center justify-center space-x-1.5 pt-2">
+          <div className="text-sm font-bold text-[#2C1810] flex items-center justify-center space-x-1.5 pt-2 min-h-[44px]">
             <span>Enter Admin Console</span>
             <ArrowRight className="w-4 h-4" />
           </div>
@@ -1533,11 +1656,11 @@ function WelcomeView({
 
       {/* Live Campus Pulse */}
       <div className="text-center">
-        <div className="inline-flex flex-wrap items-center justify-center gap-4 px-6 py-3 rounded-full bg-[#EFE8DC]/80 border border-[#8C6D53]/35 text-sm font-bold text-[#2C1810]">
+        <div className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-4 px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl sm:rounded-full bg-[#EFE8DC]/80 border border-[#8C6D53]/35 text-xs sm:text-sm font-bold text-[#2C1810] max-w-full">
           <span>{liveStats.approvedBooks} Books Shared on Campus</span>
-          <span className="opacity-40">•</span>
+          <span className="opacity-40 hidden sm:inline">•</span>
           <span>{liveStats.verifiedScholars} Registered Students</span>
-          <span className="opacity-40">•</span>
+          <span className="opacity-40 hidden sm:inline">•</span>
           <span>{liveStats.completedExchanges} Completed Exchanges</span>
         </div>
       </div>
@@ -1579,8 +1702,8 @@ function WelcomeView({
       </div>
 
       {/* About, FAQs & Community Guidelines */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-left">
-        <div className="bg-white border-2 border-[#8C6D53]/35 rounded-3xl p-7 space-y-4 shadow-sm">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 text-left">
+        <div className="bg-white border-2 border-[#8C6D53]/35 rounded-3xl p-5 sm:p-7 space-y-4 shadow-sm">
           <span className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
             About &amp; Frequently Asked Questions
           </span>
@@ -1609,7 +1732,7 @@ function WelcomeView({
           </div>
         </div>
 
-        <div className="bg-[#EFE8DC] border-2 border-[#8C6D53]/40 rounded-3xl p-7 space-y-4 shadow-sm">
+        <div className="bg-[#EFE8DC] border-2 border-[#8C6D53]/40 rounded-3xl p-5 sm:p-7 space-y-4 shadow-sm">
           <span className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
             Community Guidelines
           </span>
@@ -1771,8 +1894,8 @@ function StudentLoginView({
   };
 
   return (
-    <div className="max-w-md mx-auto py-8 font-sans">
-      <div className="border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-7 sm:p-10 shadow-2xl space-y-6 bg-[#EFE8DC] text-[#1E1410]">
+    <div className="max-w-md mx-auto py-4 sm:py-8 font-sans">
+      <div className="border-2 border-[#8C6D53]/50 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-10 shadow-2xl space-y-5 sm:space-y-6 bg-[#EFE8DC] text-[#1E1410]">
         <button
           onClick={onBack}
           className="text-sm font-bold text-[#2C1810] hover:underline flex items-center space-x-1"
@@ -2086,8 +2209,8 @@ function AdminLoginView({
   };
 
   return (
-    <div className="max-w-md mx-auto py-12 font-sans">
-      <div className="border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-8 md:p-10 shadow-2xl space-y-6 bg-[#EFE8DC] text-[#1E1410]">
+    <div className="max-w-md mx-auto py-4 sm:py-12 font-sans">
+      <div className="border-2 border-[#8C6D53]/50 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-10 shadow-2xl space-y-5 sm:space-y-6 bg-[#EFE8DC] text-[#1E1410]">
         <button
           onClick={onBack}
           className="text-sm font-bold text-[#2C1810] hover:underline flex items-center space-x-1"
@@ -2299,32 +2422,32 @@ function HomeView({
   };
 
   return (
-    <div className="space-y-10 font-sans">
+    <div className="space-y-6 sm:space-y-10 font-sans">
       {/* Banner */}
       <div
-        className={`${getBannerStyle()} rounded-[2.5rem] p-8 md:p-14 shadow-2xl relative overflow-hidden transition-all duration-700`}
+        className={`${getBannerStyle()} rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-14 shadow-2xl relative overflow-hidden transition-all duration-700`}
       >
-        <div className="absolute right-0 bottom-0 translate-x-12 translate-y-12 opacity-10 pointer-events-none">
-          <BookOpen className="w-[26rem] h-[26rem]" />
+        <div className="absolute right-0 bottom-0 translate-x-10 translate-y-10 opacity-10 pointer-events-none">
+          <BookOpen className="w-44 h-44 sm:w-72 sm:h-72 md:w-[26rem] md:h-[26rem]" />
         </div>
-        <div className="max-w-2xl relative z-10 space-y-5">
+        <div className="max-w-2xl relative z-10 space-y-4 sm:space-y-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center space-x-2 px-4 py-1.5 rounded-full text-xs font-bold bg-white/15 backdrop-blur-md border border-white/30 text-white">
-              <Sparkles className="w-3.5 h-3.5 text-[#C19A6B]" />
-              <span>
+            <span className="inline-flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-bold bg-white/15 backdrop-blur-md border border-white/30 text-white">
+              <Sparkles className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
+              <span className="truncate max-w-[230px] sm:max-w-none">
                 Welcome, {currentUser.name.split(' (')[0]} •{' '}
                 {selectedGenre === 'All' ? 'All Genres' : selectedGenre}
               </span>
             </span>
             {currentUser.studentId && (
-              <span className="px-3 py-1.5 rounded-full text-[11px] font-mono font-bold bg-[#C19A6B]/20 border border-[#C19A6B]/40 text-[#F5F2EC]">
+              <span className="px-3 py-1.5 rounded-full text-[11px] font-mono font-bold bg-[#C19A6B]/20 border border-[#C19A6B]/40 text-[#F5F2EC] max-w-full truncate">
                 {currentUser.studentId}
                 {currentUser.department ? ` • ${currentUser.department}` : ''}
                 {currentUser.semester ? ` • Sem ${currentUser.semester}` : ''}
               </span>
             )}
           </div>
-          <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight leading-[1.15]">
+          <h2 className="text-[clamp(1.65rem,5.5vw,3rem)] font-extrabold tracking-tight leading-[1.15]">
             {selectedGenre === 'Mystery/Thriller'
               ? 'Pass along gripping mysteries across your campus.'
               : selectedGenre === 'Anime'
@@ -2341,7 +2464,7 @@ function HomeView({
           <div className="pt-1">
             <button
               onClick={onNavigateShare}
-              className="bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] px-6 py-3.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg transition-all flex items-center space-x-2 uppercase tracking-wider"
+              className="w-full sm:w-auto justify-center bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] px-6 py-3.5 rounded-2xl text-xs sm:text-sm font-bold shadow-lg transition-all flex items-center space-x-2 uppercase tracking-wider min-h-[44px]"
             >
               <span>List a Book You Own</span>
               <ArrowRight className="w-4 h-4" />
@@ -2351,15 +2474,15 @@ function HomeView({
       </div>
 
       {/* Search & Genre Switcher */}
-      <div className="space-y-5">
-        <div className="relative max-w-2xl mx-auto">
-          <Search className="absolute left-5 top-4 w-5 h-5 opacity-60 text-[#3E2723]" />
+      <div className="space-y-4 sm:space-y-5">
+        <div className="relative max-w-2xl mx-auto w-full">
+          <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 opacity-60 text-[#3E2723]" />
           <input
             type="text"
-            placeholder="Search by title, author, genre, ISBN, subject, or pickup zone..."
+            placeholder="Search title, author, genre, ISBN, or pickup zone..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className={`w-full border-2 rounded-3xl pl-14 pr-6 py-3.5 text-sm font-semibold focus:outline-none focus:ring-2 shadow-md transition-all ${
+            className={`w-full border-2 rounded-2xl sm:rounded-3xl pl-11 sm:pl-14 pr-4 sm:pr-6 py-3 sm:py-3.5 text-sm sm:text-base font-semibold focus:outline-none focus:ring-2 shadow-md transition-all min-w-0 ${
               isDarkTheme
                 ? 'bg-white/10 border-white/25 text-white placeholder-white/60'
                 : 'bg-white border-[#8C6D53] text-[#221814] placeholder-[#5C4A3E]'
@@ -2368,46 +2491,48 @@ function HomeView({
         </div>
 
         {/* Genre Chips */}
-        <div className="flex items-center space-x-2.5 overflow-x-auto pb-2 pt-1 justify-start md:justify-center">
-          {GENRES.map((genreItem) => {
-            const Icon = genreItem.icon;
-            const isSelected = selectedGenre === genreItem.id;
-            return (
-              <button
-                key={genreItem.id}
-                onClick={() => setSelectedGenre(genreItem.id)}
-                className={`px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center space-x-1.5 shadow-sm shrink-0 border ${
-                  isSelected
-                    ? genreItem.id === 'Anime'
-                      ? 'bg-purple-800 text-white border-purple-500'
-                      : genreItem.id === 'Mystery/Thriller'
-                      ? 'bg-red-900 text-white border-red-600'
-                      : genreItem.id === 'Manga'
-                      ? 'bg-pink-900 text-white border-pink-600'
-                      : 'bg-[#3E2723] text-[#F5F2EC] border-[#3E2723]'
-                    : isDarkTheme
-                    ? 'bg-white/10 text-white border-white/20 hover:bg-white/20'
-                    : 'bg-white text-[#221814] border-[#8C6D53]/50 hover:bg-[#EFE8DC]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
-                <span>{genreItem.label}</span>
-              </button>
-            );
-          })}
+        <div className="w-full overflow-x-auto no-scrollbar pb-1 pt-1">
+          <div className="flex items-center space-x-2 sm:space-x-2.5 w-max mx-auto px-0.5">
+            {GENRES.map((genreItem) => {
+              const Icon = genreItem.icon;
+              const isSelected = selectedGenre === genreItem.id;
+              return (
+                <button
+                  key={genreItem.id}
+                  onClick={() => setSelectedGenre(genreItem.id)}
+                  className={`px-3.5 sm:px-4 py-2.5 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center space-x-1.5 shadow-sm shrink-0 border min-h-[42px] ${
+                    isSelected
+                      ? genreItem.id === 'Anime'
+                        ? 'bg-purple-800 text-white border-purple-500'
+                        : genreItem.id === 'Mystery/Thriller'
+                        ? 'bg-red-900 text-white border-red-600'
+                        : genreItem.id === 'Manga'
+                        ? 'bg-pink-900 text-white border-pink-600'
+                        : 'bg-[#3E2723] text-[#F5F2EC] border-[#3E2723]'
+                      : isDarkTheme
+                      ? 'bg-white/10 text-white border-white/20 hover:bg-white/20'
+                      : 'bg-white text-[#221814] border-[#8C6D53]/50 hover:bg-[#EFE8DC]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 text-[#C19A6B] shrink-0" />
+                  <span>{genreItem.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* Masonry Book Grid */}
+      {/* Book Grid */}
       <div
-        className={`p-6 md:p-8 rounded-[2.5rem] transition-all duration-500 border-2 ${
+        className={`p-4 sm:p-6 md:p-8 rounded-3xl sm:rounded-[2.5rem] transition-all duration-500 border-2 ${
           isDarkTheme
             ? 'bg-white/5 border-white/15 text-white'
             : 'bg-[#EFE8DC]/80 border-[#8C6D53]/40 text-[#221814]'
         }`}
       >
-        <div className="flex items-center justify-between mb-6">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 sm:mb-6">
+          <div className="min-w-0">
             <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight">
               {selectedGenre === 'All'
                 ? 'Books Shared by Campus Students'
@@ -2417,7 +2542,7 @@ function HomeView({
               Student-owned books available to borrow or exchange across campus meetup spots.
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 shrink-0">
             {isLoading && (
               <span className="text-xs px-3 py-1.5 rounded-full bg-white/80 text-[#2C1810] font-bold flex items-center space-x-1.5">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2431,13 +2556,13 @@ function HomeView({
         </div>
 
         {loadError && (
-          <div className="mb-5 p-3.5 rounded-2xl bg-amber-950/15 border border-amber-900/30 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3">
+          <div className="mb-5 p-3.5 rounded-2xl bg-amber-950/15 border border-amber-900/30 text-xs sm:text-sm font-semibold flex flex-wrap items-center justify-between gap-3">
             <span>{loadError}</span>
             {onQueryDatabase && (
               <button
                 type="button"
                 onClick={() => onQueryDatabase(selectedGenre, searchQuery)}
-                className="px-3 py-1 rounded-xl bg-[#3E2723] text-[#F5F2EC] text-xs font-bold shrink-0"
+                className="px-3 py-1.5 rounded-xl bg-[#3E2723] text-[#F5F2EC] text-xs font-bold shrink-0"
               >
                 Retry
               </button>
@@ -2446,11 +2571,11 @@ function HomeView({
         )}
 
         {filteredBooks.length === 0 ? (
-          <div className="border-2 border-dashed border-[#8C6D53]/50 rounded-3xl p-16 text-center space-y-3 opacity-90 bg-white/10">
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto bg-[#3E2723] text-[#C19A6B]">
-              <BookOpen className="w-8 h-8" />
+          <div className="border-2 border-dashed border-[#8C6D53]/50 rounded-3xl p-8 sm:p-16 text-center space-y-3 opacity-90 bg-white/10">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center mx-auto bg-[#3E2723] text-[#C19A6B]">
+              <BookOpen className="w-7 h-7 sm:w-8 sm:h-8" />
             </div>
-            <h3 className="text-lg font-extrabold">
+            <h3 className="text-base sm:text-lg font-extrabold">
               {approvedBooks.length === 0
                 ? 'No books have been shared by your campus community yet. Be the first to list one!'
                 : 'No student-listed books match your search'}
@@ -2462,7 +2587,7 @@ function HomeView({
             </p>
           </div>
         ) : (
-          <div className="columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6 space-y-6">
+          <div className="grid grid-cols-1 min-[430px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
             {filteredBooks.map((book) => {
               const isWishlisted = wishlist.includes(book.id);
               const canBorrow =
@@ -2474,17 +2599,13 @@ function HomeView({
                 <div
                   key={book.id}
                   onClick={() => onInspectBook(book)}
-                  className={`break-inside-avoid rounded-[2rem] overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 cursor-pointer group flex flex-col relative border-2 ${
+                  className={`min-w-0 rounded-3xl sm:rounded-[2rem] overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 cursor-pointer group flex flex-col justify-between relative border-2 ${
                     isDarkTheme
                       ? 'bg-[#1D1824] border-white/20 text-white'
                       : 'bg-white border-[#8C6D53]/50 text-[#221814]'
                   }`}
                 >
-                  <div
-                    className={`w-full ${
-                      book.aspectRatio || 'aspect-[3/4]'
-                    } overflow-hidden relative flex items-center justify-center bg-[#2C221E]/10`}
-                  >
+                  <div className="w-full aspect-[3/4] overflow-hidden relative flex items-center justify-center bg-[#2C221E]/10">
                     <img
                       src={book.processedImage}
                       alt={book.title}
@@ -2503,7 +2624,7 @@ function HomeView({
                     </div>
                     <button
                       onClick={(e) => toggleWishlist(book.id, e)}
-                      className="absolute top-3 right-3 p-2 rounded-xl bg-white/95 text-black shadow-md transition-all"
+                      className="absolute top-3 right-3 p-2 rounded-xl bg-white/95 text-black shadow-md transition-all min-h-[36px] min-w-[36px] flex items-center justify-center"
                       title={isWishlisted ? 'Remove from Saved Books' : 'Save Book'}
                     >
                       <Heart
@@ -2514,19 +2635,19 @@ function HomeView({
                     </button>
                   </div>
 
-                  <div className="p-4 space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wider opacity-85">
-                      <span className="truncate">
-                        {canBorrow && canExchange
-                          ? 'Borrow / Exchange'
-                          : canBorrow
-                          ? 'Borrow Only'
-                          : 'Exchange Only'}
-                      </span>
-                      <span className="text-[#C19A6B] shrink-0">{book.genre}</span>
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black group-hover:text-[#C19A6B] transition-colors line-clamp-1">
+                  <div className="p-3.5 sm:p-4 space-y-2 flex-1 flex flex-col justify-between min-w-0">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider opacity-85">
+                        <span className="truncate">
+                          {canBorrow && canExchange
+                            ? 'Borrow / Exchange'
+                            : canBorrow
+                            ? 'Borrow Only'
+                            : 'Exchange Only'}
+                        </span>
+                        <span className="text-[#C19A6B] shrink-0">{book.genre}</span>
+                      </div>
+                      <h3 className="text-sm sm:text-base font-black group-hover:text-[#C19A6B] transition-colors line-clamp-2 break-words">
                         {book.title}
                       </h3>
                       <p className="text-xs sm:text-sm line-clamp-1 font-medium opacity-85">
@@ -2541,9 +2662,9 @@ function HomeView({
                         </p>
                       )}
                     </div>
-                    <div className="pt-2 border-t border-current/15 flex items-center justify-between text-xs">
+                    <div className="pt-2 border-t border-current/15 flex items-center justify-between gap-2 text-xs">
                       <span
-                        className="px-2.5 py-0.5 rounded-lg truncate max-w-[140px] font-bold bg-[#C19A6B]/15 text-[11px]"
+                        className="px-2 py-0.5 rounded-lg truncate min-w-0 font-bold bg-[#C19A6B]/15 text-[11px]"
                         title={book.condition}
                       >
                         {book.condition}
@@ -2631,34 +2752,36 @@ function ExploreView({
   };
 
   return (
-    <div className="space-y-8 font-sans text-[#1E1410]">
+    <div className="space-y-6 sm:space-y-8 font-sans text-[#1E1410]">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3E2723]">
             Student-to-Student Discovery &amp; Requests
           </span>
-          <h2 className="text-4xl font-extrabold">Browse Books &amp; Wanted Requests</h2>
+          <h2 className="text-[clamp(1.75rem,5vw,2.25rem)] font-extrabold leading-tight">
+            Browse Books &amp; Wanted Requests
+          </h2>
           <p className="text-sm opacity-85 font-medium mt-1">
             Discover books listed by fellow students on campus, or post a wanted request if you need a title nobody has shared yet.
           </p>
         </div>
 
-        <div className="flex items-center space-x-1.5 bg-[#EFE8DC] p-1.5 rounded-2xl border border-[#8C6D53]/40 w-fit">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 bg-[#EFE8DC] p-1.5 rounded-2xl border border-[#8C6D53]/40 w-full sm:w-fit shrink-0">
           <button
             onClick={() => setSubTab('catalog')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
               subTab === 'catalog' ? 'bg-[#3E2723] text-[#F5F2EC] shadow' : 'opacity-75'
             }`}
           >
-            All Student Listings ({approvedBooks.length})
+            All Listings ({approvedBooks.length})
           </button>
           <button
             onClick={() => setSubTab('bounties')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
               subTab === 'bounties' ? 'bg-[#3E2723] text-[#F5F2EC] shadow' : 'opacity-75'
             }`}
           >
-            Wanted Requests ({bounties.filter((b) => b.status === 'Open').length})
+            Wanted ({bounties.filter((b) => b.status === 'Open').length})
           </button>
         </div>
       </div>
@@ -2666,21 +2789,21 @@ function ExploreView({
       {subTab === 'catalog' ? (
         <>
           {/* Filter Bar */}
-          <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shadow-sm">
-            <div className="relative">
-              <Search className="absolute left-3.5 top-3 w-4 h-4 opacity-55" />
+          <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 shadow-sm">
+            <div className="relative min-w-0">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 opacity-55" />
               <input
                 type="text"
-                placeholder="Search title, author, ISBN, subject, meetup spot..."
+                placeholder="Search title, author, ISBN, zone..."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl pl-10 pr-3 py-2 text-xs font-semibold"
+                className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl pl-10 pr-3 py-2.5 text-sm font-semibold min-w-0"
               />
             </div>
             <select
               value={genreFilter}
               onChange={(e) => setGenreFilter(e.target.value)}
-              className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
+              className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold min-w-0"
             >
               {GENRES.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -2691,7 +2814,7 @@ function ExploreView({
             <select
               value={availFilter}
               onChange={(e) => setAvailFilter(e.target.value)}
-              className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
+              className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold min-w-0"
             >
               <option value="All">All Availability</option>
               <option value="Available">Available to Request</option>
@@ -2701,7 +2824,7 @@ function ExploreView({
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'newest' | 'title')}
-              className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
+              className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold min-w-0"
             >
               <option value="newest">Sort: Newest Listed</option>
               <option value="title">Sort: Title (A–Z)</option>
@@ -2709,8 +2832,8 @@ function ExploreView({
           </div>
 
           {approvedBooks.length === 0 ? (
-            <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center space-y-2">
-              <h3 className="text-lg font-extrabold">
+            <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-8 sm:p-12 text-center space-y-2">
+              <h3 className="text-base sm:text-lg font-extrabold">
                 No books have been shared by your campus community yet. Be the first to list one!
               </h3>
               <p className="text-xs opacity-75">
@@ -2718,7 +2841,7 @@ function ExploreView({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 min-[430px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
               {approvedBooks.map((book) => {
                 const isWishlisted = wishlist.includes(book.id);
                 const canBorrow =
@@ -2730,7 +2853,7 @@ function ExploreView({
                   <div
                     key={book.id}
                     onClick={() => onInspectBook(book)}
-                    className="bg-white border-2 border-[#8C6D53]/40 rounded-[2rem] overflow-hidden shadow-md hover:shadow-xl transition-all cursor-pointer group flex flex-col justify-between"
+                    className="min-w-0 bg-white border-2 border-[#8C6D53]/40 rounded-3xl sm:rounded-[2rem] overflow-hidden shadow-md hover:shadow-xl transition-all cursor-pointer group flex flex-col justify-between"
                   >
                     <div>
                       <div className="w-full aspect-[3/4] relative overflow-hidden bg-[#2C221E]/10">
@@ -2752,7 +2875,7 @@ function ExploreView({
                         </span>
                         <button
                           onClick={(e) => toggleWishlist(book.id, e)}
-                          className="absolute top-3 right-3 p-2 rounded-xl bg-white/95 text-black shadow-md"
+                          className="absolute top-3 right-3 p-2 rounded-xl bg-white/95 text-black shadow-md min-h-[36px] min-w-[36px] flex items-center justify-center"
                           title={isWishlisted ? 'Remove from Saved Books' : 'Save Book'}
                         >
                           <Heart
@@ -2762,7 +2885,7 @@ function ExploreView({
                           />
                         </button>
                       </div>
-                      <div className="p-4 space-y-1.5">
+                      <div className="p-3.5 sm:p-4 space-y-1.5 min-w-0">
                         <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase text-[#3E2723]">
                           <span className="truncate">
                             {canBorrow && canExchange
@@ -2773,7 +2896,7 @@ function ExploreView({
                           </span>
                           <span className="shrink-0">{book.genre}</span>
                         </div>
-                        <h3 className="text-sm font-extrabold line-clamp-1 group-hover:text-[#3E2723]">
+                        <h3 className="text-sm font-extrabold line-clamp-2 break-words group-hover:text-[#3E2723]">
                           {book.title}
                         </h3>
                         <p className="text-xs opacity-80 font-medium line-clamp-1">
@@ -2787,8 +2910,8 @@ function ExploreView({
                         </p>
                       </div>
                     </div>
-                    <div className="px-4 pb-4 pt-2 border-t border-[#8C6D53]/20 flex items-center justify-between text-[11px]">
-                      <span className="px-2 py-0.5 rounded-lg bg-[#FAF6ED] border border-[#8C6D53]/30 font-bold truncate max-w-[130px]">
+                    <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-2 border-t border-[#8C6D53]/20 flex items-center justify-between gap-2 text-[11px]">
+                      <span className="px-2 py-0.5 rounded-lg bg-[#FAF6ED] border border-[#8C6D53]/30 font-bold truncate min-w-0">
                         {book.condition}
                       </span>
                       <span className="font-extrabold text-[#3E2723] flex items-center space-x-0.5 shrink-0">
@@ -2803,11 +2926,11 @@ function ExploreView({
           )}
         </>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
           {/* Post a Wanted Request */}
           <form
             onSubmit={handlePostBounty}
-            className="bg-white border-2 border-[#8C6D53]/45 rounded-[2rem] p-6 shadow-xl space-y-4 h-fit"
+            className="bg-white border-2 border-[#8C6D53]/45 rounded-3xl sm:rounded-[2rem] p-5 sm:p-6 shadow-xl space-y-4 h-fit min-w-0"
           >
             <div>
               <span className="text-[10px] font-bold uppercase tracking-widest text-[#3E2723]">
@@ -2826,7 +2949,7 @@ function ExploreView({
                 placeholder="E.g., Computer Networks - Tanenbaum"
                 value={bTitle}
                 onChange={(e) => setBTitle(e.target.value)}
-                className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-xs font-semibold"
+                className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
               />
             </div>
             <div>
@@ -2838,16 +2961,16 @@ function ExploreView({
                 placeholder="E.g., 5th Edition"
                 value={bAuthor}
                 onChange={(e) => setBAuthor(e.target.value)}
-                className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-xs font-semibold"
+                className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-[11px] font-bold uppercase mb-1">Genre</label>
                 <select
                   value={bGenre}
                   onChange={(e) => setBGenre(e.target.value)}
-                  className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold"
                 >
                   {GENRES.filter((g) => g.id !== 'All').map((g) => (
                     <option key={g.id} value={g.id}>
@@ -2864,7 +2987,7 @@ function ExploreView({
                   type="text"
                   value={bSem}
                   onChange={(e) => setBSem(e.target.value)}
-                  className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-semibold"
+                  className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-semibold"
                 />
               </div>
             </div>
@@ -2877,10 +3000,10 @@ function ExploreView({
                 placeholder="E.g., Can exchange with DBMS book or return in 2 weeks"
                 value={bOffer}
                 onChange={(e) => setBOffer(e.target.value)}
-                className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-xs font-semibold"
+                className="w-full bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
               />
             </div>
-            <label className="flex items-center space-x-2 text-xs font-bold cursor-pointer">
+            <label className="flex items-center space-x-2 text-xs font-bold cursor-pointer min-h-[36px]">
               <input
                 type="checkbox"
                 checked={bUrgent}
@@ -2890,25 +3013,25 @@ function ExploreView({
             </label>
             <button
               type="submit"
-              className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] py-3 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md"
+              className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] py-3 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md min-h-[44px]"
             >
               Post Wanted Request
             </button>
           </form>
 
           {/* Active Wanted Requests List */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="lg:col-span-2 space-y-4 min-w-0">
             {bounties.length === 0 ? (
-              <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center text-sm opacity-80">
+              <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-8 sm:p-12 text-center text-sm opacity-80">
                 No wanted book requests posted yet. Post one using the form to ask the campus community!
               </div>
             ) : (
               bounties.map((bounty) => (
                 <div
                   key={bounty.id}
-                  className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-4 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#EFE8DC] text-[#3E2723]">
                         {bounty.genre}
@@ -2927,9 +3050,9 @@ function ExploreView({
                         </span>
                       )}
                     </div>
-                    <h4 className="text-lg font-extrabold">{bounty.title}</h4>
-                    <p className="text-xs opacity-80">{bounty.authorOrSubject}</p>
-                    <p className="text-xs font-semibold text-[#3E2723]">
+                    <h4 className="text-base sm:text-lg font-extrabold break-words">{bounty.title}</h4>
+                    <p className="text-xs opacity-80 break-words">{bounty.authorOrSubject}</p>
+                    <p className="text-xs font-semibold text-[#3E2723] break-words">
                       Offer: &ldquo;{bounty.rewardOffer}&rdquo; • Requested by {bounty.requestedBy}
                     </p>
                   </div>
@@ -2937,7 +3060,7 @@ function ExploreView({
                   {bounty.status === 'Open' && bounty.requesterEmail !== currentUser.email && (
                     <button
                       onClick={() => onFulfillBounty(bounty)}
-                      className="bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] px-5 py-3 rounded-2xl text-xs font-extrabold uppercase tracking-wider shadow-md shrink-0 flex items-center space-x-1.5"
+                      className="w-full sm:w-auto justify-center bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] px-5 py-3 rounded-2xl text-xs font-extrabold uppercase tracking-wider shadow-md shrink-0 flex items-center space-x-1.5 min-h-[44px]"
                     >
                       <span>I Have This Copy</span>
                       <ArrowRight className="w-4 h-4" />
@@ -3085,20 +3208,20 @@ function MyShelfView({
   };
 
   return (
-    <div className="space-y-8 font-sans text-[#1E1410]">
-      <div className="border-2 border-[#8C6D53]/40 rounded-[2.5rem] p-7 md:p-8 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white">
-        <div className="space-y-1.5">
+    <div className="space-y-6 sm:space-y-8 font-sans text-[#1E1410]">
+      <div className="border-2 border-[#8C6D53]/40 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-7 md:p-8 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white">
+        <div className="space-y-1.5 min-w-0">
           <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#3E2723]">
             Personal Campus Bookshelf
           </span>
-          <h2 className="text-3xl md:text-4xl font-extrabold">
+          <h2 className="text-[clamp(1.6rem,4.8vw,2.25rem)] font-extrabold leading-tight">
             Your bookshelf, shared with campus.
           </h2>
           <p className="text-sm opacity-85 font-medium">
             Manage books you own, track incoming and outgoing borrow or exchange requests, and review your sharing history.
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-2 text-[11px] font-bold">
-            <span className="px-3 py-1 rounded-full bg-[#EFE8DC] text-[#3E2723] border border-[#8C6D53]/30">
+            <span className="px-3 py-1 rounded-full bg-[#EFE8DC] text-[#3E2723] border border-[#8C6D53]/30 max-w-full truncate">
               {currentUser.name}
             </span>
             {currentUser.studentId && (
@@ -3107,7 +3230,7 @@ function MyShelfView({
               </span>
             )}
             {currentUser.department && (
-              <span className="px-3 py-1 rounded-full bg-[#FAF6ED] border border-[#8C6D53]/30">
+              <span className="px-3 py-1 rounded-full bg-[#FAF6ED] border border-[#8C6D53]/30 max-w-full truncate">
                 {currentUser.department}
               </span>
             )}
@@ -3119,22 +3242,22 @@ function MyShelfView({
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl border-2 border-[#8C6D53]/40 bg-[#FAF6ED]">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 p-1.5 rounded-2xl border-2 border-[#8C6D53]/40 bg-[#FAF6ED]">
             {[
               { id: 'mybooks', label: 'My Books', count: myBooks.length },
               {
                 id: 'requests',
-                label: 'My Requests',
+                label: 'Requests',
                 count: myOutgoing.length + myIncoming.length,
               },
-              { id: 'activity', label: 'My Activity', count: myActivity.length },
+              { id: 'activity', label: 'Activity', count: myActivity.length },
               { id: 'saved', label: 'Saved', count: savedBooks.length },
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setShelfTab(tab.id as any)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition-all min-h-[40px] ${
                   shelfTab === tab.id
                     ? 'bg-[#3E2723] text-[#F5F2EC] shadow-md font-extrabold'
                     : 'opacity-80 hover:opacity-100'
@@ -3146,7 +3269,7 @@ function MyShelfView({
           </div>
           <button
             onClick={onNavigateShare}
-            className="px-4 py-2.5 rounded-2xl bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] text-xs font-extrabold uppercase tracking-wider shadow-md flex items-center justify-center space-x-1.5 shrink-0"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] text-xs font-extrabold uppercase tracking-wider shadow-md flex items-center justify-center space-x-1.5 shrink-0 min-h-[44px]"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Add a Book</span>
@@ -3158,26 +3281,26 @@ function MyShelfView({
       {shelfTab === 'mybooks' && (
         <div className="space-y-4">
           {myBooks.length === 0 ? (
-            <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-12 text-center space-y-4">
-              <p className="text-base font-bold text-[#2C1810]">
+            <div className="bg-white border-2 border-dashed border-[#8C6D53]/40 rounded-3xl p-8 sm:p-12 text-center space-y-4">
+              <p className="text-sm sm:text-base font-bold text-[#2C1810]">
                 Your bookshelf is waiting to be shared. List your first book and let another student discover it.
               </p>
               <button
                 onClick={onNavigateShare}
-                className="inline-flex items-center space-x-2 px-5 py-3 rounded-2xl bg-[#3E2723] text-[#F5F2EC] text-xs font-extrabold uppercase tracking-wider"
+                className="inline-flex items-center space-x-2 px-5 py-3 rounded-2xl bg-[#3E2723] text-[#F5F2EC] text-xs font-extrabold uppercase tracking-wider min-h-[44px]"
               >
                 <PlusCircle className="w-4 h-4 text-[#C19A6B]" />
                 <span>List Your First Book</span>
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {myBooks.map((book) => {
                 const isEditing = editingBookId === book.id;
                 return (
                   <div
                     key={book.id}
-                    className="border-2 border-[#8C6D53]/40 rounded-[2rem] p-5 shadow-md space-y-4 bg-white flex flex-col justify-between"
+                    className="min-w-0 border-2 border-[#8C6D53]/40 rounded-3xl sm:rounded-[2rem] p-4 sm:p-5 shadow-md space-y-4 bg-white flex flex-col justify-between"
                   >
                     {isEditing ? (
                       <form onSubmit={(e) => saveEdit(e, book.id)} className="space-y-3">
@@ -3543,15 +3666,15 @@ function MyShelfView({
               return (
                 <div
                   key={item.id}
-                  className="border-2 border-[#8C6D53]/40 rounded-[2rem] p-6 bg-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-6"
+                  className="border-2 border-[#8C6D53]/40 rounded-3xl sm:rounded-[2rem] p-4 sm:p-6 bg-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6"
                 >
-                  <div className="flex items-start space-x-5">
+                  <div className="flex items-start space-x-3.5 sm:space-x-5 min-w-0">
                     <img
                       src={item.bookImage}
                       alt={item.bookTitle}
-                      className="w-20 h-28 object-cover rounded-2xl border border-[#8C6D53]/40 shrink-0"
+                      className="w-16 h-24 sm:w-20 sm:h-28 object-cover rounded-xl sm:rounded-2xl border border-[#8C6D53]/40 shrink-0"
                     />
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`px-3 py-0.5 rounded-full text-[10px] font-bold border ${
@@ -3570,7 +3693,7 @@ function MyShelfView({
                             ? 'Active Borrowing'
                             : 'Completed Exchange'}
                         </span>
-                        <span className="text-[11px] font-semibold opacity-75">
+                        <span className="text-[11px] font-semibold opacity-75 break-words">
                           Requested: {item.createdAt}
                           {item.completedAt ? ` • Handover: ${item.completedAt}` : ''}
                           {item.dueDate && !isReturned ? ` • Target return: ${item.dueDate}` : ''}
@@ -3580,19 +3703,19 @@ function MyShelfView({
                           {item.returnedAt ? ` • Returned: ${item.returnedAt}` : ''}
                         </span>
                       </div>
-                      <h3 className="text-xl font-extrabold">{item.bookTitle}</h3>
-                      <p className="text-xs opacity-80">
+                      <h3 className="text-base sm:text-xl font-extrabold break-words">{item.bookTitle}</h3>
+                      <p className="text-xs opacity-80 break-words">
                         by {item.bookAuthor} •{' '}
                         {isBorrower ? `Owner: ${item.ownerName}` : `Borrower/Peer: ${item.requesterName}`} •{' '}
                         {item.pickupZone}
                       </p>
                       {item.offeredBookTitle && (
-                        <p className="text-xs font-semibold text-[#3E2723]">
+                        <p className="text-xs font-semibold text-[#3E2723] break-words">
                           Exchanged with: {item.offeredBookTitle}
                         </p>
                       )}
                       {isReturnRequested && item.returnNote && (
-                        <p className="text-xs text-amber-950 bg-amber-950/10 rounded-xl px-3 py-1.5 border border-amber-900/25">
+                        <p className="text-xs text-amber-950 bg-amber-950/10 rounded-xl px-3 py-1.5 border border-amber-900/25 break-words">
                           Return update sent to Admin Portal &amp; owner: &ldquo;{item.returnNote}&rdquo;
                         </p>
                       )}
@@ -3610,9 +3733,9 @@ function MyShelfView({
                               onChange={(e) =>
                                 onUpdateProgress(item.bookId, Number(e.target.value))
                               }
-                              className="w-40 accent-[#3E2723]"
+                              className="flex-1 min-w-0 max-w-[180px] accent-[#3E2723]"
                             />
-                            <span className="text-xs font-extrabold">{pct}% read</span>
+                            <span className="text-xs font-extrabold shrink-0">{pct}% read</span>
                           </div>
                         </>
                       )}
@@ -3942,7 +4065,7 @@ function ReadingSalonView({
                       onAddComment(post.id, val);
                       setReplyInputs((prev) => ({ ...prev, [post.id]: '' }));
                     }}
-                    className="flex items-center space-x-2"
+                    className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
                   >
                     <input
                       type="text"
@@ -3951,11 +4074,11 @@ function ReadingSalonView({
                       onChange={(e) =>
                         setReplyInputs((prev) => ({ ...prev, [post.id]: e.target.value }))
                       }
-                      className="flex-1 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3.5 py-2 text-xs font-semibold"
+                      className="flex-1 min-w-0 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-semibold"
                     />
                     <button
                       type="submit"
-                      className="bg-[#3E2723] text-[#F5F2EC] px-4 py-2 rounded-xl text-xs font-bold"
+                      className="bg-[#3E2723] text-[#F5F2EC] px-4 py-2.5 rounded-xl text-xs font-bold min-h-[40px] shrink-0"
                     >
                       Reply
                     </button>
@@ -4165,7 +4288,7 @@ function ShareBookView({
   };
 
   return (
-    <div className="max-w-2xl mx-auto border-2 border-[#8C6D53]/50 rounded-[2.5rem] p-8 md:p-12 shadow-2xl space-y-8 bg-white font-sans text-[#1E1410]">
+    <div className="max-w-2xl mx-auto border-2 border-[#8C6D53]/50 rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-12 shadow-2xl space-y-6 sm:space-y-8 bg-white font-sans text-[#1E1410]">
       {prefillBounty && (
         <div className="bg-emerald-950/10 border border-emerald-900/30 rounded-2xl p-3.5 text-xs font-bold text-emerald-900">
           Answering Wanted Request from {prefillBounty.requestedBy}: &ldquo;{prefillBounty.title}&rdquo;
@@ -4173,11 +4296,11 @@ function ShareBookView({
       )}
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-xs font-bold uppercase tracking-[0.2em] opacity-80">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-[0.14em] sm:tracking-[0.2em] opacity-80">
           <span>Step {step} of 3</span>
           <span className="text-[#3E2723] font-extrabold">List a Book You Own</span>
         </div>
-        <h2 className="text-3xl font-extrabold">
+        <h2 className="text-[clamp(1.5rem,4.5vw,1.875rem)] font-extrabold leading-tight">
           {step === 1 && 'Upload Book Cover Photo'}
           {step === 2 && 'Book Details & Campus Meetup Spot'}
           {step === 3 && 'Preview & Publish Listing'}
@@ -4191,7 +4314,7 @@ function ShareBookView({
       </div>
 
       {isProcessing && (
-        <div className="py-12 text-center space-y-6 border-2 border-[#8C6D53]/40 rounded-3xl p-8 bg-[#FAF6ED]">
+        <div className="py-10 sm:py-12 text-center space-y-6 border-2 border-[#8C6D53]/40 rounded-3xl p-5 sm:p-8 bg-[#FAF6ED]">
           <div className="w-16 h-16 bg-[#3E2723] text-[#C19A6B] rounded-3xl flex items-center justify-center mx-auto shadow-xl animate-pulse">
             <Cpu className="w-8 h-8" />
           </div>
@@ -4204,7 +4327,7 @@ function ShareBookView({
 
       {!isProcessing && step === 1 && (
         <form onSubmit={simulatePipelineAndNext} className="space-y-6">
-          <div className="border-2 border-dashed border-[#8C6D53]/60 rounded-3xl p-8 text-center hover:border-[#3E2723] transition-colors relative bg-[#FAF6ED]">
+          <div className="border-2 border-dashed border-[#8C6D53]/60 rounded-3xl p-5 sm:p-8 text-center hover:border-[#3E2723] transition-colors relative bg-[#FAF6ED]">
             <input
               type="file"
               accept="image/*"
@@ -4238,7 +4361,7 @@ function ShareBookView({
           <button
             type="submit"
             disabled={!previewUrl}
-            className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-50 text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl text-xs uppercase tracking-wider"
+            className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-50 text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl text-xs uppercase tracking-wider min-h-[44px]"
           >
             Continue to Book Details →
           </button>
@@ -4247,23 +4370,23 @@ function ShareBookView({
 
       {!isProcessing && step === 2 && (
         <form onSubmit={simulatePipelineAndNext} className="space-y-4">
-          <div className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-4 space-y-2.5">
+          <div className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-3.5 sm:p-4 space-y-2.5">
             <label className="block text-xs font-bold uppercase tracking-wider text-[#2C1810]">
               Auto-Fill Published Book Info (Google Books / Open Library)
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 placeholder="Enter ISBN-13, ISBN-10, or Book Title..."
                 value={lookupQuery}
                 onChange={(e) => setLookupQuery(e.target.value)}
-                className="flex-1 bg-white border border-[#8C6D53]/40 rounded-xl px-3.5 py-2 text-sm font-medium"
+                className="flex-1 min-w-0 bg-white border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-medium"
               />
               <button
                 type="button"
                 disabled={isLookingUp}
                 onClick={handleBookLookup}
-                className="px-4 py-2 rounded-xl bg-[#3E2723] text-[#F5F2EC] text-xs font-bold uppercase tracking-wider disabled:opacity-60"
+                className="px-4 py-2.5 rounded-xl bg-[#3E2723] text-[#F5F2EC] text-xs font-bold uppercase tracking-wider disabled:opacity-60 shrink-0 min-h-[42px]"
               >
                 {isLookingUp ? 'Searching...' : 'Lookup'}
               </button>
@@ -4414,17 +4537,17 @@ function ShareBookView({
             </div>
           )}
 
-          <div className="flex space-x-3 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="px-6 py-3 rounded-2xl bg-[#3E2723]/10 font-bold text-xs"
+              className="px-6 py-3 rounded-2xl bg-[#3E2723]/10 font-bold text-xs min-h-[44px]"
             >
               ← Back
             </button>
             <button
               type="submit"
-              className="flex-1 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl text-xs uppercase tracking-wider"
+              className="flex-1 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 rounded-2xl shadow-xl text-xs uppercase tracking-wider min-h-[44px]"
             >
               Preview Book Listing →
             </button>
@@ -4469,12 +4592,12 @@ function ShareBookView({
             </div>
           )}
 
-          <div className="flex space-x-3 pt-2">
+          <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
             <button
               type="button"
               onClick={() => setStep(2)}
               disabled={isSubmitting}
-              className="px-6 py-3 rounded-2xl bg-[#3E2723]/10 font-bold text-xs"
+              className="px-6 py-3 rounded-2xl bg-[#3E2723]/10 font-bold text-xs min-h-[44px]"
             >
               ← Edit Details
             </button>
@@ -4482,7 +4605,7 @@ function ShareBookView({
               type="button"
               onClick={finalSubmit}
               disabled={isSubmitting}
-              className="flex-1 bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] font-extrabold py-3.5 rounded-2xl shadow-xl text-xs uppercase tracking-wider flex items-center justify-center space-x-2"
+              className="flex-1 bg-[#C19A6B] hover:bg-[#B38A5C] text-[#221814] font-extrabold py-3.5 rounded-2xl shadow-xl text-xs uppercase tracking-wider flex items-center justify-center space-x-2 min-h-[44px]"
             >
               {isSubmitting ? (
                 <span>Submitting...</span>
