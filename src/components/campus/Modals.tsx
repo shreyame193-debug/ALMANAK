@@ -1,514 +1,239 @@
 import React, { useState } from 'react';
 import {
-  ArrowLeftRight,
-  BookOpen,
-  Check,
-  Lock,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
   MapPin,
   Send,
   ShieldCheck,
-  Sparkles,
-  Heart,
+  User,
   X,
+  XCircle,
 } from 'lucide-react';
-import { CAMPUS_PICKUP_ZONES } from '@/data/campusSeed';
 import { BookItem, ExchangeRequest, UserSession } from '@/types/campus';
 
-const MODAL_COVER_FALLBACK =
+const FALLBACK_COVER =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="533" viewBox="0 0 400 533"><rect width="400" height="533" fill="#EFE8DC"/><rect x="24" y="24" width="352" height="485" rx="18" fill="#FAF6ED" stroke="#8C6D53" stroke-width="3"/><text x="200" y="245" text-anchor="middle" font-family="Georgia,serif" font-size="22" font-weight="bold" fill="#2C1810">ALMANAK</text><text x="200" y="280" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#4A3B31">Cover Unavailable</text></svg>'
+    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 300 420"><rect width="300" height="420" fill="#2C1810"/><rect x="18" y="18" width="264" height="384" rx="14" fill="none" stroke="#C19A6B" stroke-width="2" stroke-opacity="0.5"/><text x="150" y="205" font-family="Georgia,serif" font-size="22" font-weight="bold" fill="#F5F2EC" text-anchor="middle">ALMANAK</text><text x="150" y="232" font-family="sans-serif" font-size="11" fill="#C19A6B" text-anchor="middle">CAMPUS BOOK</text></svg>`
   );
-
-interface BookDetailModalProps {
-  book: BookItem;
-  books: BookItem[];
-  currentUser: UserSession;
-  exchanges: ExchangeRequest[];
-  wishlist: string[];
-  toggleWishlist: (id: string, e?: React.MouseEvent) => void;
-  onClose: () => void;
-  onSelectBook: (b: BookItem) => void;
-  onSubmitRequest: (payload: {
-    book: BookItem;
-    pickupZone: string;
-    preferredSlot: string;
-    exchangeType: 'Borrow' | 'Book Swap';
-    offeredBookTitle?: string;
-    note: string;
-  }) => Promise<{ ok: boolean; error?: string }>;
-}
 
 export function BookDetailModal({
   book,
-  books,
   currentUser,
   exchanges,
-  wishlist,
-  toggleWishlist,
   onClose,
-  onSelectBook,
-  onSubmitRequest,
-}: BookDetailModalProps) {
-  const isWishlisted = wishlist.includes(book.id);
-  const isOwner =
-    (book.studentEmail && book.studentEmail.toLowerCase() === currentUser.email.toLowerCase()) ||
-    book.student === currentUser.name;
-  const activeRequest = exchanges.find(
+  onSubmitBorrowRequest,
+}: {
+  book: BookItem;
+  currentUser: UserSession;
+  exchanges: ExchangeRequest[];
+  onClose: () => void;
+  onSubmitBorrowRequest: (
+    bookId: string,
+    note?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+}) {
+  const [note, setNote] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submittedOk, setSubmittedOk] = useState(false);
+
+  const isOwnBook =
+    (book.ownerAuthId && currentUser.authUserId && book.ownerAuthId === currentUser.authUserId) ||
+    (book.studentEmail && book.studentEmail.toLowerCase() === currentUser.email.toLowerCase());
+
+  const existingMyRequest = exchanges.find(
     (ex) =>
       ex.bookId === book.id &&
       ex.requesterEmail.toLowerCase() === currentUser.email.toLowerCase() &&
-      ex.status !== 'Declined' &&
-      ex.status !== 'Returned' &&
-      !ex.returnedAt
-  );
-  const latestRejectedRequest = !activeRequest
-    ? exchanges.find(
-        (ex) =>
-          ex.bookId === book.id &&
-          ex.requesterEmail.toLowerCase() === currentUser.email.toLowerCase() &&
-          ex.status === 'Declined'
-      )
-    : undefined;
-
-  const [showRequestForm, setShowRequestForm] = useState(false);
-  const [pickupZone, setPickupZone] = useState(
-    book.pickupZone || CAMPUS_PICKUP_ZONES[0]
-  );
-  const [preferredSlot, setPreferredSlot] = useState('Today • 1:15 PM (Lunch Break)');
-  const [exchangeType, setExchangeType] = useState<'Borrow' | 'Book Swap'>('Borrow');
-  const [offeredBookTitle, setOfferedBookTitle] = useState('');
-  const [note, setNote] = useState('');
-  const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
-  const [requestError, setRequestError] = useState<string | null>(null);
-
-  const borrowAllowed =
-    book.borrowAvailable ??
-    (book.lendingMode !== 'Exchange Only' && book.lendingMode !== 'Permanent Swap');
-  const exchangeAllowed =
-    book.exchangeAvailable ?? book.lendingMode !== 'Borrow Only';
-
-  const studentBooks = books.filter(
-    (b) => b.status === 'Approved' && b.student === book.student && b.id !== book.id
+      ['Pending', 'Accepted', 'Active'].includes(ex.status)
   );
 
-  const openRequestAs = (type: 'Borrow' | 'Book Swap') => {
-    setExchangeType(type);
-    setRequestError(null);
-    setShowRequestForm(true);
-  };
+  const canBorrow =
+    book.status === 'Approved' &&
+    book.availability === 'Available' &&
+    !isOwnBook &&
+    !existingMyRequest &&
+    !submittedOk;
 
-  const handleRequestSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmittingRequest(true);
-    setRequestError(null);
-    const result = await onSubmitRequest({
-      book,
-      pickupZone,
-      preferredSlot,
-      exchangeType,
-      offeredBookTitle:
-        exchangeType === 'Book Swap' ? offeredBookTitle.trim() || undefined : undefined,
-      note:
-        note.trim() ||
-        (exchangeType === 'Book Swap'
-          ? `Hi! I'd like to propose a book exchange for "${book.title}"${
-              offeredBookTitle.trim() ? ` (offering "${offeredBookTitle.trim()}")` : ''
-            }.`
-          : `Hi! I'd like to borrow "${book.title}" and coordinate return with you.`),
-    });
-    setIsSubmittingRequest(false);
-
-    if (!result.ok) {
-      setRequestError(
-        result.error || 'Unable to save request in Supabase. Please check your connection and account status.'
-      );
-      return;
+    setSubmitError(null);
+    setIsSubmitting(true);
+    const res = await onSubmitBorrowRequest(book.id, note);
+    setIsSubmitting(false);
+    if (res.ok) {
+      setSubmittedOk(true);
+    } else {
+      setSubmitError(res.error || 'Could not submit borrow request.');
     }
-
-    setNote('');
-    setOfferedBookTitle('');
-    setShowRequestForm(false);
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 overflow-y-auto font-sans">
-      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-3xl sm:rounded-[2.5rem] max-w-3xl w-full p-4 sm:p-7 md:p-10 space-y-5 sm:space-y-6 shadow-2xl relative my-2 sm:my-8 text-[#1E1410] max-h-[92dvh] overflow-y-auto">
-        <button
-          onClick={onClose}
-          className="absolute top-3.5 right-3.5 sm:top-6 sm:right-6 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 transition-colors min-w-[40px] min-h-[40px] flex items-center justify-center"
-          aria-label="Close book details"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex flex-col md:flex-row gap-5 sm:gap-8">
-          <div className="w-40 sm:w-52 md:w-64 mx-auto md:mx-0 aspect-[3/4] bg-[#2C221E]/10 rounded-2xl sm:rounded-3xl overflow-hidden border-2 border-[#8C6D53]/40 shadow-lg flex items-center justify-center shrink-0">
-            <img
-              src={book.processedImage}
-              alt={book.title}
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                const img = e.currentTarget;
-                if (!img.dataset.fallbackApplied) {
-                  img.dataset.fallbackApplied = '1';
-                  img.src = MODAL_COVER_FALLBACK;
-                }
-              }}
-            />
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 font-sans">
+      <div className="bg-[#FAF6ED] text-[#1E1410] rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border-2 border-[#8C6D53]/50 shadow-2xl">
+        <div className="sticky top-0 bg-[#FAF6ED]/95 backdrop-blur-sm border-b border-[#8C6D53]/25 px-5 py-4 flex items-center justify-between gap-3 z-10">
+          <div className="min-w-0">
+            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6D53]">
+              Campus Book Details
+            </span>
+            <h3 className="text-lg sm:text-xl font-serif font-extrabold truncate">{book.title}</h3>
           </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-full bg-[#EFE8DC] hover:bg-[#E5DBCA] text-[#2C1810] min-h-[40px] min-w-[40px] flex items-center justify-center"
+            aria-label="Close details"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-          <div className="space-y-4 sm:space-y-5 flex-1 min-w-0">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 pr-10 sm:pr-8">
-                <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#3E2723] break-words">
-                  {book.genre} {book.semesterTag ? `• ${book.semesterTag}` : ''}
+        <div className="p-5 sm:p-6 space-y-6">
+          <div className="flex flex-col sm:flex-row gap-5">
+            <div className="w-36 sm:w-44 shrink-0 mx-auto sm:mx-0">
+              <img
+                src={book.processedImage || book.originalImage || FALLBACK_COVER}
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = FALLBACK_COVER;
+                }}
+                alt={book.title}
+                className="w-full aspect-[3/4] object-cover rounded-2xl border-2 border-[#8C6D53]/40 shadow-md bg-[#2C1810]"
+              />
+            </div>
+
+            <div className="flex-1 min-w-0 space-y-3">
+              <div>
+                <h2 className="text-2xl font-serif font-extrabold text-[#1E1410] break-words">
+                  {book.title}
+                </h2>
+                <p className="text-sm sm:text-base font-semibold text-[#4A3B31] mt-0.5">
+                  by {book.author}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#3E2723] text-[#F5F2EC]">
+                  {book.genre}
                 </span>
                 <span
-                  className={`px-3 py-1 rounded-full text-xs sm:text-sm font-bold border ${
+                  className={`px-3 py-1 rounded-full text-xs font-bold border ${
                     book.availability === 'Available'
-                      ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
-                      : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
+                      ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                      : 'bg-amber-100 text-amber-900 border-amber-300'
                   }`}
                 >
                   {book.availability}
                 </span>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#EFE8DC] text-[#2C1810] border border-[#8C6D53]/35">
+                  Condition: {book.condition}
+                </span>
               </div>
-              <h2 className="text-[clamp(1.35rem,4.5vw,1.875rem)] font-serif font-extrabold break-words pr-6 md:pr-0">
-                {book.title}
-              </h2>
-              <p className="text-sm sm:text-base font-medium text-[#4A3B31] break-words">
-                by {book.author}
-              </p>
-            </div>
 
-            <div className="space-y-2.5 bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-3.5 sm:p-4 text-xs sm:text-sm shadow-inner font-medium">
-              <div className="flex flex-wrap justify-between gap-2">
-                <span className="text-[#4A3B31]">Book Owner:</span>
-                <span className="font-bold text-right break-words">{book.student}</span>
-              </div>
-              <div className="flex flex-wrap justify-between gap-2">
-                <span className="text-[#4A3B31]">Physical Condition:</span>
-                <span className="font-bold text-right break-words">{book.condition}</span>
-              </div>
-              <div className="flex flex-wrap justify-between gap-2">
-                <span className="text-[#4A3B31]">Campus Meetup Spot:</span>
-                <span className="font-bold text-right flex items-center space-x-1 break-words max-w-full">
-                  <MapPin className="w-4 h-4 text-[#8C6D53] shrink-0" />
-                  <span className="break-words">{book.pickupZone || CAMPUS_PICKUP_ZONES[0]}</span>
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-[#4A3B31]">Sharing Options:</span>
-                <span className="font-bold text-right">
-                  {borrowAllowed && exchangeAllowed
-                    ? 'Borrow or Exchange'
-                    : borrowAllowed
-                    ? 'Borrow Only'
-                    : 'Exchange Only'}
-                </span>
-              </div>
-              {(book.isbn13 || book.isbn10 || book.isbn) && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#4A3B31]">ISBN:</span>
-                  <span className="font-mono font-bold text-right">
-                    {book.isbn13 || book.isbn10 || book.isbn}
+              <div className="p-3.5 rounded-2xl bg-[#EFE8DC] border border-[#8C6D53]/30 space-y-1.5 text-sm">
+                <div className="flex items-center gap-2 font-semibold text-[#2C1810]">
+                  <User className="w-4 h-4 text-[#8C6D53] shrink-0" />
+                  <span>
+                    Owner: {book.student}
+                    {book.ownerDepartment ? ` • ${book.ownerDepartment}` : ''}
                   </span>
                 </div>
+                {book.pickupZone && (
+                  <div className="flex items-center gap-2 text-[#4A3B31]">
+                    <MapPin className="w-4 h-4 text-[#8C6D53] shrink-0" />
+                    <span>Pickup Area: {book.pickupZone}</span>
+                  </div>
+                )}
+              </div>
+
+              {book.description && (
+                <p className="text-sm text-[#31261E] leading-relaxed">{book.description}</p>
               )}
-              {book.publisher && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#4A3B31]">Publisher:</span>
-                  <span className="font-bold text-right">{book.publisher}</span>
-                </div>
-              )}
-              {book.publishedDate && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#4A3B31]">Published:</span>
-                  <span className="font-bold text-right">{book.publishedDate}</span>
-                </div>
-              )}
-              {(book.pageCount || book.language) && (
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#4A3B31]">Edition Details:</span>
-                  <span className="font-bold text-right">
-                    {[
-                      book.pageCount ? `${book.pageCount} pages` : null,
-                      book.language || null,
-                    ]
-                      .filter(Boolean)
-                      .join(' • ')}
-                  </span>
-                </div>
-              )}
-              {book.status === 'Approved' && (
-                <div className="pt-2 border-t border-[#8C6D53]/20 flex items-center justify-between gap-2 text-emerald-900 font-semibold">
-                  <span className="flex items-center space-x-1.5">
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Verified Student Listing • Admin Supervised</span>
-                  </span>
-                  {book.source && (
-                    <span className="text-xs text-[#4A3B31] font-semibold">
-                      Data: {book.source}
-                    </span>
-                  )}
+
+              {(book.isbn || book.publisher || book.pageCount) && (
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#4A3B31] pt-1">
+                  {book.publisher && <span>Publisher: {book.publisher}</span>}
+                  {book.publishedDate && <span>Published: {book.publishedDate}</span>}
+                  {book.pageCount && <span>{book.pageCount} pages</span>}
+                  {book.isbn && <span className="font-mono">ISBN: {book.isbn}</span>}
                 </div>
               )}
             </div>
+          </div>
 
-            {book.subjects && book.subjects.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {book.subjects.slice(0, 5).map((subj) => (
-                  <span
-                    key={subj}
-                    className="px-2.5 py-1 rounded-full bg-[#EFE8DC] border border-[#8C6D53]/30 text-xs font-semibold text-[#2C1810]"
-                  >
-                    {subj}
-                  </span>
-                ))}
+          <div className="border-t border-[#8C6D53]/25 pt-5">
+            {isOwnBook ? (
+              <div className="p-4 rounded-2xl bg-[#EFE8DC] border border-[#8C6D53]/35 text-sm font-semibold text-[#2C1810]">
+                This book belongs to your shelf. Manage incoming requests for it in{' '}
+                <span className="font-extrabold">My Requests</span> or edit it in{' '}
+                <span className="font-extrabold">My Books</span>.
               </div>
-            )}
-
-            {book.description && (
-              <div className="space-y-1.5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
-                  About This Book
-                </h4>
-                <p className="text-sm leading-relaxed bg-[#FAF6ED] border border-[#8C6D53]/40 p-4 rounded-2xl font-medium">
-                  {book.description}
+            ) : existingMyRequest || submittedOk ? (
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 space-y-1">
+                <div className="flex items-center gap-2 font-bold text-sm">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                  <span>
+                    Borrow Request {existingMyRequest ? existingMyRequest.status : 'Pending'}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-emerald-900">
+                  Your request goes directly to {book.student} in first-come, first-served order.
+                  Track updates and meetup details in <span className="font-bold">My Requests</span>.
                 </p>
               </div>
-            )}
-
-            {/* Action Area */}
-            {!showRequestForm ? (
-              <div className="space-y-2.5 pt-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {isOwner ? (
-                    <div className="flex-1 bg-[#EFE8DC] text-[#2C1810] font-bold py-3.5 px-4 rounded-2xl text-sm text-center border border-[#8C6D53]/40">
-                      This is your listed book ({book.status})
-                    </div>
-                  ) : activeRequest ? (
-                    <div
-                      className={`flex-1 font-bold py-3.5 px-4 rounded-2xl text-sm text-center border ${
-                        activeRequest.status === 'Approved for Pickup' ||
-                        activeRequest.status === 'Completed'
-                          ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
-                          : 'bg-amber-950/15 text-amber-950 border-amber-900/30'
-                      }`}
-                    >
-                      Request Status:{' '}
-                      {activeRequest.status === 'Approved for Pickup'
-                        ? 'Approved'
-                        : activeRequest.status}
-                      {activeRequest.pickupPin
-                        ? ` • Handover PIN #${activeRequest.pickupPin}`
-                        : ''}
-                    </div>
-                  ) : book.availability !== 'Available' ? (
-                    <button
-                      disabled
-                      className="flex-1 bg-gray-200 text-gray-500 font-bold py-3.5 rounded-2xl text-sm uppercase tracking-wider cursor-not-allowed"
-                    >
-                      Currently {book.availability}
-                    </button>
-                  ) : (
-                    <>
-                      {borrowAllowed && (
-                        <button
-                          onClick={() => openRequestAs('Borrow')}
-                          className="w-full sm:flex-1 bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] font-bold py-3.5 px-4 rounded-2xl shadow-lg text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border border-[#8C6D53]/50 transition-all min-h-[44px]"
-                        >
-                          <BookOpen className="w-4 h-4 text-[#C19A6B] shrink-0" />
-                          <span>Request to Borrow</span>
-                        </button>
-                      )}
-                      {exchangeAllowed && (
-                        <button
-                          onClick={() => openRequestAs('Book Swap')}
-                          className="w-full sm:flex-1 bg-[#EFE8DC] hover:bg-[#E4D9C7] text-[#2C1810] font-bold py-3.5 px-4 rounded-2xl shadow-sm text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center space-x-2 border-2 border-[#8C6D53]/50 transition-all min-h-[44px]"
-                        >
-                          <ArrowLeftRight className="w-4 h-4 text-[#3E2723] shrink-0" />
-                          <span>Propose Exchange</span>
-                        </button>
-                      )}
-                    </>
-                  )}
-
-                  <button
-                    onClick={(e) => toggleWishlist(book.id, e)}
-                    className={`p-3.5 rounded-2xl border-2 border-[#8C6D53]/50 transition-all ${
-                      isWishlisted ? 'bg-[#3E2723] text-[#C19A6B]' : 'bg-[#FAF6ED]'
-                    }`}
-                    title={isWishlisted ? 'Remove from Saved Books' : 'Save for Later'}
-                  >
-                    <Heart
-                      className={`w-5 h-5 ${isWishlisted ? 'fill-[#C19A6B] text-[#C19A6B]' : ''}`}
-                    />
-                  </button>
-                </div>
-                {latestRejectedRequest && !activeRequest && (
-                  <p className="text-xs text-red-900 font-semibold bg-red-950/10 border border-red-900/25 rounded-xl px-3 py-2">
-                    Your earlier request ({latestRejectedRequest.id}) was rejected. You may submit a new request if the book is available.
-                  </p>
-                )}
-                {!isOwner && !activeRequest && book.availability === 'Available' && (
-                  <p className="text-xs text-[#4A3B31] font-medium">
-                    Submit a borrowing or exchange request to send it directly to the Admin Portal and the book owner. Track status updates in <strong>My Books &amp; Requests</strong>.
-                  </p>
-                )}
+            ) : book.availability !== 'Available' || book.status !== 'Approved' ? (
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-sm font-semibold">
+                This book is currently {book.availability.toLowerCase()} and not open for new borrow
+                requests.
               </div>
             ) : (
-              <form
-                onSubmit={handleRequestSubmit}
-                className="bg-[#FAF6ED] border-2 border-[#8C6D53]/50 rounded-2xl p-4 space-y-3"
-              >
+              <form onSubmit={handleSubmit} className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-extrabold uppercase tracking-wider text-[#2C1810]">
-                    {exchangeType === 'Borrow'
-                      ? 'Submit Borrowing Request'
-                      : 'Propose Peer Book Exchange'}
+                  <h4 className="font-bold text-base text-[#1E1410]">
+                    Request to Borrow from Owner
+                  </h4>
+                  <span className="text-xs font-semibold text-[#4A3B31]">
+                    First-come, first-served queue
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowRequestForm(false)}
-                    className="text-sm underline font-semibold text-[#3E2723]"
-                  >
-                    Cancel
-                  </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
-                      Request Type
-                    </label>
-                    <select
-                      value={exchangeType}
-                      onChange={(e) => setExchangeType(e.target.value as 'Borrow' | 'Book Swap')}
-                      className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold"
-                    >
-                      {borrowAllowed && <option value="Borrow">Borrow from Owner</option>}
-                      {exchangeAllowed && <option value="Book Swap">Book-for-Book Exchange</option>}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
-                      Preferred Meetup Time
-                    </label>
-                    <select
-                      value={preferredSlot}
-                      onChange={(e) => setPreferredSlot(e.target.value)}
-                      className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold"
-                    >
-                      <option>Today • 1:15 PM (Lunch Break)</option>
-                      <option>Today • 4:30 PM (After Classes)</option>
-                      <option>Tomorrow • 10:45 AM (Tea Break)</option>
-                      <option>Flexible — Coordinate with Owner</option>
-                    </select>
-                  </div>
-                </div>
-
-                {exchangeType === 'Book Swap' && (
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
-                      Book You Are Offering in Exchange
-                    </label>
-                    <input
-                      type="text"
-                      value={offeredBookTitle}
-                      onChange={(e) => setOfferedBookTitle(e.target.value)}
-                      placeholder="E.g., Clean Code or Norwegian Wood (or let owner pick from your shelf)"
-                      className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-medium"
-                    />
+                {submitError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-900 text-sm font-semibold flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>{submitError}</span>
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
-                    Campus Meetup Spot
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#4A3B31] mb-1.5">
+                    Message to Owner (Optional)
                   </label>
-                  <select
-                    value={pickupZone}
-                    onChange={(e) => setPickupZone(e.target.value)}
-                    className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3 py-2.5 text-sm font-bold"
-                  >
-                    {CAMPUS_PICKUP_ZONES.map((z) => (
-                      <option key={z} value={z}>
-                        {z}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-[#2C1810] mb-1">
-                    Message to Book Owner &amp; Admin
-                  </label>
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder={
-                      exchangeType === 'Borrow'
-                        ? 'E.g., Need this for 2 weeks before internals; will return in same condition.'
-                        : 'E.g., Happy to swap permanently or for this semester!'
-                    }
-                    className="w-full bg-white border border-[#8C6D53]/40 rounded-xl px-3.5 py-2.5 text-sm font-medium"
+                    placeholder={`Hi ${book.student.split(' ')[0]}, I'd love to borrow "${book.title}" for a couple of weeks.`}
+                    className="w-full bg-white border-2 border-[#8C6D53]/35 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3E2723]"
                   />
                 </div>
 
-                {requestError && (
-                  <div className="p-3 rounded-xl bg-red-950/15 border border-red-900/30 text-xs sm:text-sm font-bold text-red-900">
-                    {requestError}
-                  </div>
-                )}
-
                 <button
                   type="submit"
-                  disabled={isSubmittingRequest}
-                  className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-60 text-[#F5F2EC] py-3 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center space-x-2 min-h-[44px]"
+                  disabled={!canBorrow || isSubmitting}
+                  className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-60 text-[#F5F2EC] font-bold py-3.5 px-5 rounded-2xl flex items-center justify-center gap-2 transition-all min-h-[46px]"
                 >
-                  <Send className="w-4 h-4 text-[#C19A6B]" />
-                  <span>
-                    {isSubmittingRequest
-                      ? 'Saving Request...'
-                      : exchangeType === 'Borrow'
-                      ? 'Send Borrowing Request'
-                      : 'Send Exchange Proposal'}
-                  </span>
+                  {isSubmitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#C19A6B]" />
+                  ) : (
+                    <Send className="w-4 h-4 text-[#C19A6B]" />
+                  )}
+                  <span>{isSubmitting ? 'Sending Request...' : 'Request to Borrow'}</span>
                 </button>
               </form>
             )}
           </div>
         </div>
-
-        {studentBooks.length > 0 && (
-          <div className="pt-5 border-t border-[#8C6D53]/40 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E2723]">
-              More books shared by {book.student.split(' ')[0]}
-            </h4>
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 gap-3">
-              {studentBooks.slice(0, 6).map((b) => (
-                <div
-                  key={b.id}
-                  onClick={() => onSelectBook(b)}
-                  className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-2xl p-3 flex items-center space-x-3 cursor-pointer hover:border-[#3E2723] transition-all min-w-0"
-                >
-                  <img
-                    src={b.processedImage}
-                    alt={b.title}
-                    className="w-10 h-14 object-cover rounded-lg border border-[#8C6D53]/30 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-bold truncate">{b.title}</div>
-                    <div className="text-xs text-[#4A3B31] font-semibold truncate">{b.genre}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -521,268 +246,132 @@ export function AdminOriginalModal({
 }: {
   book: BookItem;
   onClose: () => void;
-  onDecision: (id: string, status: 'Approved' | 'Rejected', notes: string) => void;
+  onDecision: (id: string, status: 'Approved' | 'Rejected', notes?: string) => void;
 }) {
-  const [auditNote, setAuditNote] = useState(
-    book.adminNotes || 'Listing details and cover photo verified for campus exchange.'
-  );
+  const [notes, setNotes] = useState(book.adminNotes || '');
+  const [isProcessing, setIsProcessing] = useState(false);
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-2 sm:p-4 font-sans text-[#1E1410]">
-      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-3xl sm:rounded-[2.5rem] max-w-4xl w-full p-4 sm:p-7 md:p-10 space-y-5 sm:space-y-6 shadow-2xl relative max-h-[92dvh] overflow-y-auto">
-        <button
-          onClick={onClose}
-          className="absolute top-3.5 right-3.5 sm:top-6 sm:right-6 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 transition-colors min-w-[40px] min-h-[40px] flex items-center justify-center"
-          aria-label="Close review modal"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="space-y-1.5 pr-12">
-          <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.16em] text-[#3E2723]">
-            Admin Listing Review &amp; Quality Check
-          </span>
-          <h2 className="text-[clamp(1.35rem,4.5vw,1.875rem)] font-serif font-extrabold break-words">
-            {book.title}
-          </h2>
-          <p className="text-xs sm:text-sm text-[#4A3B31] font-medium break-words">
-            Listed by {book.student} • Meetup Spot: {book.pickupZone || CAMPUS_PICKUP_ZONES[0]}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <div className="space-y-2.5 bg-[#FAF6ED] p-4 rounded-3xl border border-[#8C6D53]/40 shadow-inner">
-            <div className="flex items-center space-x-2 text-sm font-bold text-[#2C1810]">
-              <Lock className="w-4 h-4" />
-              <span>Submitted Book Cover (Admin Review)</span>
-            </div>
-            <div className="w-full aspect-[4/3] bg-gray-900 rounded-2xl overflow-hidden border border-[#8C6D53]/40">
-              <img
-                src={book.originalImage}
-                alt="Submitted Cover"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <p className="text-sm text-[#4A3B31] font-medium">
-              Owner-reported condition: {book.condition}.
-            </p>
-          </div>
-
-          <div className="space-y-2.5 bg-[#FAF6ED] p-4 rounded-3xl border border-[#8C6D53]/40 shadow-inner">
-            <div className="flex items-center space-x-2 text-sm font-bold text-emerald-800">
-              <Sparkles className="w-4 h-4" />
-              <span>Student-Facing Listing Preview</span>
-            </div>
-            <div className="w-full aspect-[4/3] bg-gray-900 rounded-2xl overflow-hidden border border-[#8C6D53]/40 flex items-center justify-center">
-              <img
-                src={book.processedImage}
-                alt="Listing Preview"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <p className="text-sm text-[#4A3B31] font-medium">
-              Appears in campus discovery once approved by an admin.
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-xs sm:text-sm font-bold uppercase tracking-wider text-[#2C1810]">
-            Admin Review Note (Visible to Book Owner)
-          </label>
-          <input
-            type="text"
-            value={auditNote}
-            onChange={(e) => setAuditNote(e.target.value)}
-            placeholder="Add verification note or reason for removal/rejection..."
-            className="w-full bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#3E2723]"
-          />
-        </div>
-
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-3 pt-4 border-t border-[#8C6D53]/40">
-          <button
-            onClick={() => onDecision(book.id, 'Rejected', auditNote)}
-            className="w-full sm:w-auto px-5 py-3 rounded-2xl border-2 border-red-900/40 text-red-900 font-bold text-sm hover:bg-red-950/15 min-h-[44px]"
-          >
-            Reject Listing
-          </button>
-          <button
-            onClick={() => onDecision(book.id, 'Approved', auditNote)}
-            className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-sm uppercase tracking-wider shadow-lg flex items-center justify-center space-x-2 min-h-[44px]"
-          >
-            <Check className="w-4 h-4" />
-            <span>Approve Listing</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface ConciergeMessage {
-  role: 'assistant' | 'user';
-  text: string;
-  matchedBooks?: BookItem[];
-}
-
-export function BookConciergeModal({
-  books,
-  onSelectBook,
-  onClose,
-}: {
-  books: BookItem[];
-  onSelectBook: (b: BookItem) => void;
-  onClose: () => void;
-}) {
-  const approvedBooks = books.filter((b) => b.status === 'Approved');
-  const [messages, setMessages] = useState<ConciergeMessage[]>([
-    {
-      role: 'assistant',
-      text: `Hi! I search books currently shared by students on ALMANAK (${approvedBooks.length} listed books). Ask me for a textbook, semester subject, manga, mystery thriller, or ISBN!`,
-    },
-  ]);
-  const [inputVal, setInputVal] = useState('');
-
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputVal.trim()) return;
-
-    const query = inputVal.trim();
-    const q = query.toLowerCase();
-    setInputVal('');
-
-    const matches = approvedBooks.filter((b) => {
-      const hay = `${b.title} ${b.author} ${b.genre} ${b.description} ${b.isbn || ''} ${b.semesterTag || ''} ${b.pickupZone || ''}`.toLowerCase();
-      const tokens = q.split(/\s+/).filter((t) => t.length > 2);
-      return tokens.some((tok) => hay.includes(tok));
-    });
-
-    let replyText = '';
-    if (matches.length > 0) {
-      replyText = `Found ${matches.length} student-listed book${matches.length > 1 ? 's' : ''} matching your query. Click any card below to view details, borrow, or propose an exchange:`;
-    } else if (q.includes('available') || q.includes('recommend') || q.includes('pick')) {
-      const available = approvedBooks.filter((b) => b.availability === 'Available').slice(0, 4);
-      setMessages((prev) => [
-        ...prev,
-        { role: 'user', text: query },
-        {
-          role: 'assistant',
-          text: 'Here are books shared by students that are available to borrow or exchange right now:',
-          matchedBooks: available,
-        },
-      ]);
-      return;
-    } else {
-      replyText =
-        'No student has listed a matching copy yet. Open Browse & Requests → Wanted Book Requests to ask your campus community if someone owns a copy!';
-    }
-
-    setMessages((prev) => [
-      ...prev,
-      { role: 'user', text: query },
-      { role: 'assistant', text: replyText, matchedBooks: matches.slice(0, 4) },
-    ]);
+  const handleAction = async (status: 'Approved' | 'Rejected') => {
+    setIsProcessing(true);
+    await onDecision(book.id, status, notes.trim() || undefined);
+    setIsProcessing(false);
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-2 sm:p-4 font-sans">
-      <div className="bg-white border-2 border-[#8C6D53]/60 rounded-3xl sm:rounded-[2.5rem] max-w-2xl w-full p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-5 shadow-2xl relative text-[#1E1410] flex flex-col h-[88dvh] sm:h-[580px]">
-        <button
-          onClick={onClose}
-          className="absolute top-3.5 right-3.5 sm:top-6 sm:right-6 p-2 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 min-w-[40px] min-h-[40px] flex items-center justify-center"
-          aria-label="Close book finder"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center space-x-3 pb-3 sm:pb-4 border-b border-[#8C6D53]/30 pr-12">
-          <div className="w-10 h-10 rounded-2xl bg-[#3E2723] text-[#C19A6B] flex items-center justify-center shadow-md shrink-0">
-            <Sparkles className="w-5 h-5" />
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 font-sans">
+      <div className="bg-[#FAF6ED] text-[#1E1410] rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border-2 border-[#8C6D53]/50 shadow-2xl">
+        <div className="sticky top-0 bg-[#FAF6ED]/95 backdrop-blur-sm border-b border-[#8C6D53]/25 px-5 py-4 flex items-center justify-between gap-3 z-10">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldCheck className="w-5 h-5 text-[#8C6D53] shrink-0" />
+            <div className="min-w-0">
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6D53] block">
+                Admin Listing Inspection
+              </span>
+              <h3 className="text-lg font-serif font-extrabold truncate">{book.title}</h3>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h3 className="text-lg sm:text-2xl font-serif font-extrabold truncate">Campus Book Finder</h3>
-            <p className="text-xs sm:text-sm text-[#4A3B31] font-medium truncate">
-              Search books shared by students across campus meetup spots
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-full bg-[#EFE8DC] hover:bg-[#E5DBCA] text-[#2C1810] min-h-[40px] min-w-[40px] flex items-center justify-center"
+            aria-label="Close inspection"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-4 pr-2">
-          {messages.map((m, idx) => (
-            <div
-              key={idx}
-              className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'} space-y-2`}
-            >
-              <div
-                className={`max-w-[85%] p-4 rounded-2xl text-sm leading-relaxed font-medium ${
-                  m.role === 'user'
-                    ? 'bg-[#3E2723] text-[#F5F2EC] rounded-br-none shadow-md font-semibold'
-                    : 'bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-bl-none shadow-sm text-[#1E1410]'
-                }`}
-              >
-                {m.text}
+        <div className="p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row gap-5">
+            <div className="w-40 shrink-0 mx-auto sm:mx-0">
+              <img
+                src={book.originalImage || book.processedImage || FALLBACK_COVER}
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = FALLBACK_COVER;
+                }}
+                alt={book.title}
+                className="w-full aspect-[3/4] object-cover rounded-2xl border-2 border-[#8C6D53]/40 shadow-md bg-[#2C1810]"
+              />
+            </div>
+
+            <div className="flex-1 min-w-0 space-y-2.5 text-sm">
+              <h4 className="text-xl font-serif font-extrabold">{book.title}</h4>
+              <p className="font-semibold text-[#4A3B31]">by {book.author}</p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs sm:text-sm">
+                <div className="p-2.5 rounded-xl bg-[#EFE8DC] border border-[#8C6D53]/25">
+                  <span className="text-[11px] uppercase font-bold text-[#8C6D53] block">
+                    Uploaded By
+                  </span>
+                  <span className="font-bold">{book.student}</span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#EFE8DC] border border-[#8C6D53]/25">
+                  <span className="text-[11px] uppercase font-bold text-[#8C6D53] block">
+                    Department & Date
+                  </span>
+                  <span className="font-bold">
+                    {book.ownerDepartment || 'Campus Student'} • {book.uploadDate}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#EFE8DC] border border-[#8C6D53]/25">
+                  <span className="text-[11px] uppercase font-bold text-[#8C6D53] block">
+                    Genre & Condition
+                  </span>
+                  <span className="font-bold">
+                    {book.genre} • {book.condition}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-[#EFE8DC] border border-[#8C6D53]/25">
+                  <span className="text-[11px] uppercase font-bold text-[#8C6D53] block">
+                    Pickup Area
+                  </span>
+                  <span className="font-bold">{book.pickupZone || 'Not specified'}</span>
+                </div>
               </div>
 
-              {m.matchedBooks && m.matchedBooks.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-[90%]">
-                  {m.matchedBooks.map((b) => (
-                    <button
-                      key={b.id}
-                      onClick={() => {
-                        onClose();
-                        onSelectBook(b);
-                      }}
-                      className="text-left bg-[#FAF6ED] hover:bg-[#EFE8DC] border border-[#8C6D53]/40 rounded-2xl p-2.5 flex items-center space-x-3 transition-colors"
-                    >
-                      <img
-                        src={b.processedImage}
-                        alt=""
-                        className="w-10 h-12 object-cover rounded-lg shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold truncate">{b.title}</div>
-                        <div className="text-xs text-[#4A3B31] truncate">
-                          {b.genre} • {b.availability}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
+              {book.description && (
+                <div className="p-3 rounded-xl bg-white border border-[#8C6D53]/25 text-xs sm:text-sm leading-relaxed">
+                  {book.description}
                 </div>
               )}
             </div>
-          ))}
-        </div>
+          </div>
 
-        <div className="flex flex-wrap gap-2">
-          {['Algorithms', 'Manga', 'Mystery', 'Recommend available'].map((chip) => (
-            <button
-              key={chip}
-              onClick={() => setInputVal(chip)}
-              className="px-3.5 py-1.5 rounded-full bg-[#EFE8DC] hover:bg-[#E4D9C7] text-xs font-bold border border-[#8C6D53]/30"
-            >
-              {chip}
-            </button>
-          ))}
-        </div>
+          <div className="space-y-3 border-t border-[#8C6D53]/25 pt-4">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#4A3B31] mb-1.5">
+                Admin Review Note (Optional — visible if rejected)
+              </label>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="e.g., Cover image verified / Please upload a clearer cover photo"
+                className="w-full bg-white border-2 border-[#8C6D53]/35 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3E2723]"
+              />
+            </div>
 
-        <form
-          onSubmit={handleSend}
-          className="flex items-center space-x-2 pt-2 border-t border-[#8C6D53]/30"
-        >
-          <input
-            type="text"
-            placeholder="Search by title, subject, genre, or author..."
-            value={inputVal}
-            onChange={(e) => setInputVal(e.target.value)}
-            className="flex-1 min-w-0 bg-[#FAF6ED] border-2 border-[#8C6D53]/40 rounded-2xl px-3.5 sm:px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-4 sm:px-5 py-3 rounded-2xl text-sm font-bold uppercase tracking-wider shadow-md shrink-0 min-h-[44px]"
-          >
-            Find
-          </button>
-        </form>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                disabled={isProcessing}
+                onClick={() => handleAction('Approved')}
+                className="flex-1 bg-emerald-800 hover:bg-emerald-900 disabled:opacity-60 text-white font-bold py-3 px-4 rounded-2xl flex items-center justify-center gap-2 min-h-[46px]"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Approve Listing</span>
+              </button>
+              <button
+                type="button"
+                disabled={isProcessing}
+                onClick={() => handleAction('Rejected')}
+                className="flex-1 bg-red-900 hover:bg-red-950 disabled:opacity-60 text-white font-bold py-3 px-4 rounded-2xl flex items-center justify-center gap-2 min-h-[46px]"
+              >
+                <XCircle className="w-4 h-4" />
+                <span>Reject Listing</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

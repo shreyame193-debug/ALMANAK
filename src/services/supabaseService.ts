@@ -1,5 +1,12 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { BookItem, CampusNotification, ExchangeRequest, ExchangeStatus } from '@/types/campus';
+import {
+  BookItem,
+  BookStatus,
+  CampusNotification,
+  ExchangeRequest,
+  ExchangeStatus,
+  NotificationType,
+} from '@/types/campus';
 
 const CONFIG_STORAGE_KEY = 'almanak_supabase_credentials';
 
@@ -19,11 +26,9 @@ function normalizeSupabaseUrl(raw: string): string {
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
     return trimmed.replace(/\/+$/, '');
   }
-  // Support bare project ref ID (e.g., wwrtuvggwqysznuinpcv)
   return `https://${trimmed}.supabase.co`;
 }
 
-// Retrieve credentials from .env first, then localStorage fallback
 export function getStoredSupabaseConfig(): SupabaseConfig {
   const envUrl = normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL || '');
   const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
@@ -73,6 +78,13 @@ export function getSupabaseClient(): SupabaseClient | null {
   return activeClient;
 }
 
+function mapBookStatus(raw: string): BookStatus {
+  if (raw === 'Approved' || raw === 'Pending Review' || raw === 'Rejected' || raw === 'Removed') {
+    return raw;
+  }
+  return 'Pending Review';
+}
+
 function mapDbRowToBook(row: any): BookItem {
   const rawSubjects = row.subjects ?? row.subject;
   const subjects: string[] | undefined = Array.isArray(rawSubjects)
@@ -94,17 +106,20 @@ function mapDbRowToBook(row: any): BookItem {
     availability: row.availability || 'Available',
     originalImage: row.original_image_url || row.processed_image_url,
     processedImage: row.processed_image_url || row.original_image_url,
-    status: (row.status as 'Approved' | 'Pending Review' | 'Rejected') || 'Approved',
+    status: mapBookStatus(String(row.status || 'Pending Review')),
     uploadDate: row.upload_date || new Date().toISOString().split('T')[0],
     student: row.student_name || 'Campus Student',
     studentEmail: row.student_email || undefined,
     ownerId: row.user_id || undefined,
+    ownerAuthId: row.owner_auth_id || undefined,
+    ownerDepartment: row.owner_department || undefined,
     pickupZone: row.pickup_zone || undefined,
-    lendingMode: row.lending_mode || undefined,
+    lendingMode: row.lending_mode || 'Borrow Only',
     semesterTag: row.semester_tag || undefined,
     description: row.description || '',
     adminNotes: row.admin_notes || undefined,
     reviewedBy: row.reviewed_by || undefined,
+    reviewedAt: row.reviewed_at || undefined,
     isbn: row.isbn || row.isbn13 || row.isbn10 || undefined,
     isbn10: row.isbn10 || undefined,
     isbn13: row.isbn13 || undefined,
@@ -115,30 +130,22 @@ function mapDbRowToBook(row: any): BookItem {
     subjects,
     source: row.source || undefined,
     externalId: row.external_id || undefined,
-    processingLog: {
-      detected: true,
-      backgroundRemoved: true,
-      perspectiveCorrected: true,
-      cropped: true,
-      enhanced: true,
-      damagePreserved: true,
-      confidence: '98.5%',
-    },
     aspectRatio: row.aspect_ratio || 'aspect-[3/4]',
   };
 }
 
 function mapExchangeStatus(raw: string): ExchangeStatus {
-  if (raw === 'Accepted') return 'Approved for Pickup';
-  if (raw === 'Exchanged') return 'Completed';
-  if (raw === 'Cancelled') return 'Declined';
+  if (raw === 'Approved for Pickup') return 'Accepted';
+  if (raw === 'Completed' || raw === 'Return Requested') return 'Active';
+  if (raw === 'Declined') return 'Rejected';
+  if (raw === 'Exchanged') return 'Returned';
   if (
     raw === 'Pending' ||
-    raw === 'Approved for Pickup' ||
-    raw === 'Completed' ||
-    raw === 'Return Requested' ||
+    raw === 'Accepted' ||
+    raw === 'Active' ||
     raw === 'Returned' ||
-    raw === 'Declined'
+    raw === 'Rejected' ||
+    raw === 'Cancelled'
   ) {
     return raw;
   }
@@ -146,6 +153,7 @@ function mapExchangeStatus(raw: string): ExchangeStatus {
 }
 
 export function mapDbRowToExchange(row: any): ExchangeRequest {
+  const deadlineRaw = row.return_deadline || row.due_date || undefined;
   return {
     id: row.id,
     bookId: row.book_id,
@@ -155,29 +163,38 @@ export function mapDbRowToExchange(row: any): ExchangeRequest {
     ownerId: row.owner_id || undefined,
     ownerName: row.owner_name,
     ownerEmail: row.owner_email,
+    ownerDepartment: row.owner_department || undefined,
     requesterId: row.requester_id || undefined,
     requesterName: row.requester_name,
     requesterEmail: row.requester_email,
     requesterDepartment: row.requester_department || undefined,
     requesterStudentId: row.requester_student_id || undefined,
-    pickupZone: row.pickup_zone || row.scheduled_meeting || '',
-    preferredSlot: row.preferred_slot || '',
+    pickupZone: row.meetup_location || row.pickup_zone || row.scheduled_meeting || '',
+    meetupLocation: row.meetup_location || row.scheduled_meeting || row.pickup_zone || undefined,
+    meetupInstructions: row.meetup_instructions || undefined,
+    preferredSlot: row.preferred_slot || undefined,
     exchangeType: row.exchange_type === 'Book Swap' ? 'Book Swap' : 'Borrow',
-    offeredBookTitle: row.offered_book_title || undefined,
     note: row.handover_notes || '',
     status: mapExchangeStatus(String(row.status || 'Pending')),
-    pickupPin: row.pickup_pin || undefined,
-    dueDate: row.due_date || undefined,
-    returnRequestedAt: row.return_requested_at
-      ? String(row.return_requested_at).split('T')[0]
+    returnDeadline: deadlineRaw ? String(deadlineRaw) : undefined,
+    dueDate: row.due_date
+      ? String(row.due_date).split('T')[0]
+      : row.return_deadline
+      ? String(row.return_deadline).split('T')[0]
       : undefined,
-    returnNote: row.return_note || undefined,
-    returnedAt: row.returned_at ? String(row.returned_at).split('T')[0] : undefined,
+    acceptedAt: row.accepted_at ? String(row.accepted_at) : undefined,
+    handedOverAt: row.handed_over_at ? String(row.handed_over_at) : undefined,
+    rejectedAt: row.rejected_at ? String(row.rejected_at) : undefined,
+    cancelledAt: row.cancelled_at ? String(row.cancelled_at) : undefined,
+    returnedAt: row.returned_at ? String(row.returned_at) : undefined,
+    rejectionReason: row.rejection_reason || undefined,
+    overdueNotifiedAt: row.overdue_notified_at || undefined,
     createdAt: row.created_at
       ? String(row.created_at).split('T')[0]
       : new Date().toISOString().split('T')[0],
+    createdAtIso: row.created_at || new Date().toISOString(),
     updatedAt: row.updated_at || undefined,
-    completedAt: row.completed_at ? String(row.completed_at).split('T')[0] : undefined,
+    completedAt: row.completed_at ? String(row.completed_at) : undefined,
   };
 }
 
@@ -200,8 +217,10 @@ export function mapDbRowToNotification(row: any): CampusNotification {
     message: row.message,
     time: formattedTime,
     read: Boolean(row.is_read),
-    type: row.type || 'exchange',
+    type: (row.type as NotificationType) || 'exchange',
     relatedRequestId: row.related_request_id || undefined,
+    relatedBookId: row.related_book_id || undefined,
+    linkView: row.link_view || undefined,
     actorName: row.actor_name || undefined,
     actorEmail: row.actor_email || undefined,
     createdAt: row.created_at || undefined,
@@ -237,79 +256,40 @@ async function fileToCompressedDataUrl(file: File): Promise<string> {
 
 export const supabaseService = {
   isConfigured(): boolean {
-    const client = getSupabaseClient();
-    return client !== null;
+    return getSupabaseClient() !== null;
   },
 
   getConfig(): SupabaseConfig {
     return getStoredSupabaseConfig();
   },
 
-  saveConfig(url: string, anonKey: string): void {
-    localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify({ url: url.trim(), anonKey: anonKey.trim() }));
-    activeClient = null; // reset to force re-creation
-  },
-
-  // Test the active Supabase connection
-  async testConnection(): Promise<{ success: boolean; message: string; bookCount?: number }> {
-    const client = getSupabaseClient();
-    if (!client) {
-      return { success: false, message: 'Supabase URL or Anon Key is missing or invalid.' };
-    }
-
-    try {
-      const { data, error, count } = await client
-        .from('books')
-        .select('id', { count: 'exact', head: false })
-        .limit(1);
-
-      if (error) {
-        return { success: false, message: `Database error: ${error.message}` };
-      }
-
-      return {
-        success: true,
-        message: 'Successfully connected to Supabase PostgreSQL!',
-        bookCount: count ?? data?.length ?? 0,
-      };
-    } catch (err: any) {
-      return { success: false, message: `Connection failed: ${err.message || 'Unknown network error'}` };
-    }
-  },
-
-  // 1. Upload student book cover photo to Supabase Storage
   async uploadBookCover(file: File): Promise<string> {
     const client = getSupabaseClient();
     if (!client) {
-      return fileToCompressedDataUrl(file).catch(() => URL.createObjectURL(file));
+      return await fileToCompressedDataUrl(file);
     }
 
     try {
-      const ext = file.name.split('.').pop() || 'jpg';
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
-      const filePath = `uploads/${fileName}`;
+      const safeExt = (file.name.split('.').pop() || 'jpg').replace(/[^a-zA-Z0-9]/g, '');
+      const fileName = `book_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${safeExt || 'jpg'}`;
+      const { error } = await client.storage.from('book-covers').upload(fileName, file, {
+        cacheControl: '3600',
+        upsert: false,
+      });
 
-      const { error: uploadError } = await client.storage
-        .from('book-covers')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (uploadError) {
-        console.warn('Storage upload error, falling back to embedded JPEG:', uploadError.message);
-        return fileToCompressedDataUrl(file).catch(() => URL.createObjectURL(file));
+      if (error) {
+        console.warn('Storage upload unavailable, using compressed image fallback:', error.message);
+        return await fileToCompressedDataUrl(file);
       }
 
-      const { data } = client.storage.from('book-covers').getPublicUrl(filePath);
-      return data.publicUrl;
-    } catch (err) {
-      console.error('Failed to upload image to Supabase storage:', err);
-      return fileToCompressedDataUrl(file).catch(() => URL.createObjectURL(file));
+      const { data } = client.storage.from('book-covers').getPublicUrl(fileName);
+      if (data?.publicUrl) return data.publicUrl;
+      return await fileToCompressedDataUrl(file);
+    } catch {
+      return await fileToCompressedDataUrl(file);
     }
   },
 
-  // 2. Fetch books from Supabase database (supports genre and multi-field search)
   async fetchBooks(options?: BookQueryOptions): Promise<BookItem[] | null> {
     const client = getSupabaseClient();
     if (!client) return null;
@@ -320,80 +300,57 @@ export const supabaseService = {
 
     try {
       const { data: sessionData } = await client.auth.getSession();
-      const hasSession = Boolean(sessionData?.session);
+      if (!sessionData?.session) return [];
 
-      if (hasSession) {
-        let query = client
-          .from('books')
-          .select('*')
-          .order('created_at', { ascending: false });
+      let query = client
+        .from('books')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-        if (genre) {
-          query = query.eq('genre', genre);
-        }
-
-        if (safeSearch) {
-          const pattern = `%${safeSearch}%`;
-          query = query.or(
-            [
-              `title.ilike.${pattern}`,
-              `author.ilike.${pattern}`,
-              `genre.ilike.${pattern}`,
-              `isbn.ilike.${pattern}`,
-              `isbn10.ilike.${pattern}`,
-              `isbn13.ilike.${pattern}`,
-              `subject.ilike.${pattern}`,
-              `pickup_zone.ilike.${pattern}`,
-              `semester_tag.ilike.${pattern}`,
-              `publisher.ilike.${pattern}`,
-            ].join(',')
-          );
-        }
-
-        const { data, error } = await query;
-        if (!error && Array.isArray(data)) {
-          return data.map(mapDbRowToBook);
-        }
+      if (genre) {
+        query = query.eq('genre', genre);
       }
 
-      // Public/Demo safe RPC (excludes student_email PII)
-      const { data: rpcData, error: rpcError } = await client.rpc('get_public_approved_books', {
-        p_genre: genre ?? null,
-        p_search: safeSearch || null,
-      });
-
-      if (!rpcError && Array.isArray(rpcData)) {
-        return rpcData.map(mapDbRowToBook);
+      if (safeSearch) {
+        const pattern = `%${safeSearch}%`;
+        query = query.or(
+          [
+            `title.ilike.${pattern}`,
+            `author.ilike.${pattern}`,
+            `genre.ilike.${pattern}`,
+            `isbn.ilike.${pattern}`,
+            `pickup_zone.ilike.${pattern}`,
+            `student_name.ilike.${pattern}`,
+            `owner_department.ilike.${pattern}`,
+          ].join(',')
+        );
       }
 
-      return null;
+      const { data, error } = await query;
+      if (error || !Array.isArray(data)) return null;
+      return data.map(mapDbRowToBook);
     } catch (e) {
-      console.warn('Network issue fetching from Supabase:', e);
+      console.warn('Network issue fetching books from Supabase:', e);
       return null;
     }
   },
 
-  // 3. Save a new book submission into Supabase database (status = 'Pending Review')
   async insertBook(
     book: BookItem
   ): Promise<{ ok: boolean; duplicate?: boolean; message?: string; book?: BookItem }> {
     const client = getSupabaseClient();
-    if (!client) return { ok: false, message: 'Supabase not configured' };
+    if (!client) return { ok: false, message: 'Supabase is not configured.' };
 
     try {
       const { data: authData, error: authError } = await client.auth.getUser();
       const authUser = authData?.user;
-      if (authError || !authUser) {
+      if (authError || !authUser || !authUser.email) {
         return {
           ok: false,
-          message:
-            'Please sign in with a verified student account before submitting a book for admin review.',
+          message: 'Please sign in with a registered student account before uploading a book.',
         };
       }
 
-      // books.user_id references public.profiles(id) ON DELETE SET NULL.
-      // Resolve the matching profile id safely so legacy accounts where
-      // profiles.id !== auth.uid() or missing profiles never hit books_user_id_fkey.
       let resolvedProfileId: string | null = null;
       const { data: profileRow } = await client
         .from('profiles')
@@ -407,23 +364,24 @@ export const supabaseService = {
 
       const payload: Record<string, any> = {
         id: book.id,
-        title: book.title,
-        author: book.author,
-        category: book.category,
+        title: book.title.trim(),
+        author: book.author.trim(),
+        category: book.category || book.genre,
         genre: book.genre,
         condition: book.condition,
-        availability: book.availability,
+        availability: book.availability || 'Available',
         original_image_url: book.originalImage,
         processed_image_url: book.processedImage,
-        status: 'Pending Review', // Always require admin audit!
+        status: 'Pending Review',
         student_name: book.student,
-        student_email: book.studentEmail || authUser.email || null,
+        student_email: authUser.email.trim().toLowerCase(),
         user_id: resolvedProfileId,
+        owner_auth_id: authUser.id,
+        owner_department: book.ownerDepartment || null,
         pickup_zone: book.pickupZone || null,
-        lending_mode: book.lendingMode || 'Borrow or Exchange',
-        semester_tag: book.semesterTag || null,
-        description: book.description,
-        aspect_ratio: book.aspectRatio,
+        lending_mode: 'Borrow Only',
+        description: book.description?.trim() || null,
+        aspect_ratio: book.aspectRatio || 'aspect-[3/4]',
         isbn: book.isbn || book.isbn13 || book.isbn10 || null,
         isbn10: book.isbn10 || null,
         isbn13: book.isbn13 || null,
@@ -447,88 +405,103 @@ export const supabaseService = {
           return {
             ok: false,
             duplicate: true,
-            message: 'A volume with this ISBN already exists in the ALMANAK catalogue.',
+            message: 'A book with this ISBN or ID already exists in your campus catalogue.',
           };
         }
-        console.error('Failed to insert book to Supabase:', error);
         return {
           ok: false,
-          message: error?.message || 'Database rejected the book listing submission.',
+          message: error?.message || 'Database rejected the book upload.',
         };
       }
+
+      // Notify Admin for listing approval after confirmed DB insert
+      await client.from('campus_notifications').insert({
+        id: `NTF-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        target_email: 'ADMIN',
+        title: `New Book Uploaded: "${insertedRow.title}"`,
+        message: `${insertedRow.student_name} uploaded "${insertedRow.title}" for admin approval.`,
+        type: 'book_submitted',
+        related_book_id: insertedRow.id,
+        link_view: 'book-approvals',
+        actor_name: insertedRow.student_name,
+        actor_email: authUser.email.trim().toLowerCase(),
+        is_read: false,
+      });
+
       return { ok: true, book: mapDbRowToBook(insertedRow) };
     } catch (err: any) {
-      console.error('Supabase insert error:', err);
-      return { ok: false, message: err?.message || 'Unknown error' };
+      return { ok: false, message: err?.message || 'Unexpected error uploading book.' };
     }
   },
 
-  // 4. Update book approval status in Supabase (Admin supervision action)
-  async updateBookStatus(
-    id: string,
-    status: 'Approved' | 'Rejected',
-    adminNotes?: string
-  ): Promise<{ ok: boolean; error?: string }> {
+  async ownerUpdateBook(
+    bookId: string,
+    updates: {
+      title: string;
+      author: string;
+      genre: string;
+      condition: string;
+      pickupZone: string;
+      description?: string;
+      availability?: string;
+    }
+  ): Promise<{ ok: boolean; book?: BookItem; error?: string }> {
     const client = getSupabaseClient();
-    if (!client) return { ok: false, error: 'Supabase not configured' };
+    if (!client) return { ok: false, error: 'Supabase is not configured.' };
 
-    try {
-      const { data, error } = await client
-        .from('books')
-        .update({
-          status,
-          admin_notes: adminNotes || `Reviewed and marked as ${status} by Platform Admin.`,
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: 'ALMANAK Platform Admin',
-        })
-        .eq('id', id)
-        .select('id')
-        .single();
+    const { data, error } = await client.rpc('owner_update_book', {
+      p_book_id: bookId,
+      p_title: updates.title,
+      p_author: updates.author,
+      p_genre: updates.genre,
+      p_condition: updates.condition,
+      p_pickup_zone: updates.pickupZone,
+      p_description: updates.description ?? null,
+      p_availability: updates.availability ?? null,
+    });
 
-      if (error || !data) {
-        console.error('Failed to update book status in Supabase:', error);
-        return {
-          ok: false,
-          error: error?.message || 'Only authorized admins can approve or reject book listings.',
-        };
-      }
-      return { ok: true };
-    } catch (err: any) {
-      console.error('Supabase update status error:', err);
-      return { ok: false, error: err?.message || 'Failed to update listing status.' };
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not update book listing.' };
     }
+    return { ok: true, book: mapDbRowToBook(data) };
   },
 
-  // 4b. Update student's own book listing details
-  async updateBookListing(
-    id: string,
-    updates: Partial<Pick<BookItem, 'title' | 'author' | 'genre' | 'condition' | 'availability' | 'pickupZone' | 'lendingMode' | 'description'>>
-  ): Promise<boolean> {
+  async ownerRemoveBook(
+    bookId: string
+  ): Promise<{ ok: boolean; book?: BookItem; error?: string }> {
     const client = getSupabaseClient();
-    if (!client) return false;
+    if (!client) return { ok: false, error: 'Supabase is not configured.' };
 
-    try {
-      const payload: Record<string, any> = {};
-      if (updates.title !== undefined) payload.title = updates.title;
-      if (updates.author !== undefined) payload.author = updates.author;
-      if (updates.genre !== undefined) {
-        payload.genre = updates.genre;
-        payload.category = updates.genre;
-      }
-      if (updates.condition !== undefined) payload.condition = updates.condition;
-      if (updates.availability !== undefined) payload.availability = updates.availability;
-      if (updates.pickupZone !== undefined) payload.pickup_zone = updates.pickupZone;
-      if (updates.lendingMode !== undefined) payload.lending_mode = updates.lendingMode;
-      if (updates.description !== undefined) payload.description = updates.description;
+    const { data, error } = await client.rpc('owner_remove_book', {
+      p_book_id: bookId,
+    });
 
-      const { error } = await client.from('books').update(payload).eq('id', id);
-      return !error;
-    } catch {
-      return false;
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not remove book listing.' };
     }
+    return { ok: true, book: mapDbRowToBook(data) };
   },
 
-  // 4c. Delete a book listing (Owner or Admin)
+  async adminReviewBook(
+    bookId: string,
+    decision: 'Approved' | 'Rejected',
+    notes?: string
+  ): Promise<{ ok: boolean; book?: BookItem; error?: string }> {
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, error: 'Supabase is not configured.' };
+
+    const { data, error } = await client.rpc('admin_review_book', {
+      p_book_id: bookId,
+      p_decision: decision,
+      p_notes: notes || null,
+    });
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not save admin review decision.' };
+    }
+    return { ok: true, book: mapDbRowToBook(data) };
+  },
+
   async deleteBook(id: string): Promise<boolean> {
     const client = getSupabaseClient();
     if (!client) return false;
@@ -540,36 +513,13 @@ export const supabaseService = {
     }
   },
 
-  // 5. Store / Sync Student Profile
-  async upsertStudentProfile(student: { email: string; name: string; department?: string; studentId?: string }): Promise<void> {
-    const client = getSupabaseClient();
-    if (!client) return;
-
-    try {
-      await client.from('profiles').upsert(
-        {
-          email: student.email,
-          full_name: student.name,
-          department: student.department || 'Computer Science & Engineering',
-          student_id: student.studentId || '1KS22CS089',
-          role: 'student',
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'email' }
-      );
-    } catch (err) {
-      console.warn('Could not sync profile to Supabase:', err);
-    }
-  },
-
-  // 6. Fetch borrow, exchange, and return requests visible to current user (all rows for Admin)
   async fetchExchanges(): Promise<ExchangeRequest[] | null> {
     const client = getSupabaseClient();
     if (!client) return null;
 
     try {
       const { data: sessionData } = await client.auth.getSession();
-      if (!sessionData?.session) return null;
+      if (!sessionData?.session) return [];
 
       const { data, error } = await client
         .from('exchanges')
@@ -583,319 +533,140 @@ export const supabaseService = {
     }
   },
 
-  // 7. Validate & insert a genuine borrow or exchange request in Supabase
-  async submitBorrowOrExchangeRequest(payload: {
-    book: BookItem;
-    requesterName: string;
-    requesterEmail: string;
-    requesterDepartment?: string;
-    requesterStudentId?: string;
-    pickupZone: string;
-    preferredSlot: string;
-    exchangeType: 'Borrow' | 'Book Swap';
-    offeredBookTitle?: string;
-    note: string;
-  }): Promise<{ ok: boolean; request?: ExchangeRequest; error?: string }> {
-    const client = getSupabaseClient();
-    if (!client) {
-      return { ok: false, error: 'Database service is not configured.' };
-    }
-
-    try {
-      const { data: authData, error: authError } = await client.auth.getUser();
-      const authUser = authData?.user;
-      if (authError || !authUser || !authUser.email) {
-        return {
-          ok: false,
-          error:
-            'Please sign in with an authenticated student account to submit a request to the Admin Portal.',
-        };
-      }
-
-      // 1. Validate the selected book in Supabase
-      const { data: bookRow, error: bookErr } = await client
-        .from('books')
-        .select(
-          'id, title, author, genre, status, availability, lending_mode, processed_image_url, original_image_url, pickup_zone, student_name, student_email, user_id'
-        )
-        .eq('id', payload.book.id)
-        .maybeSingle();
-
-      if (bookErr) {
-        return {
-          ok: false,
-          error: `Could not verify book listing: ${bookErr.message}`,
-        };
-      }
-
-      if (!bookRow) {
-        return {
-          ok: false,
-          error: 'This book listing was not found in the database.',
-        };
-      }
-
-      if (bookRow.status !== 'Approved') {
-        return {
-          ok: false,
-          error: 'This book listing has not been approved by an administrator yet.',
-        };
-      }
-
-      if (bookRow.availability !== 'Available') {
-        return {
-          ok: false,
-          error: `This book is currently ${bookRow.availability} and cannot be requested right now.`,
-        };
-      }
-
-      if (
-        (bookRow.user_id && bookRow.user_id === authUser.id) ||
-        (bookRow.student_email &&
-          bookRow.student_email.trim().toLowerCase() === authUser.email.trim().toLowerCase())
-      ) {
-        return {
-          ok: false,
-          error: 'You cannot submit a borrow or exchange request for your own book.',
-        };
-      }
-
-      const mode = String(bookRow.lending_mode || payload.book.lendingMode || 'Borrow or Exchange');
-      if (
-        payload.exchangeType === 'Borrow' &&
-        (mode === 'Exchange Only' || mode === 'Permanent Swap')
-      ) {
-        return {
-          ok: false,
-          error: 'The book owner has listed this book for Exchange Only.',
-        };
-      }
-      if (payload.exchangeType === 'Book Swap' && mode === 'Borrow Only') {
-        return {
-          ok: false,
-          error: 'The book owner has listed this book for Borrow Only.',
-        };
-      }
-
-      // 2. Prevent duplicate active requests for the same book by the same student
-      const { data: existingRows, error: dupCheckErr } = await client
-        .from('exchanges')
-        .select('id, status')
-        .eq('book_id', bookRow.id)
-        .eq('requester_id', authUser.id)
-        .in('status', ['Pending', 'Approved for Pickup', 'Completed', 'Return Requested'])
-        .limit(1);
-
-      if (!dupCheckErr && existingRows && existingRows.length > 0) {
-        return {
-          ok: false,
-          error: `You already have an active request (${existingRows[0].id} — ${existingRows[0].status}) for this book.`,
-        };
-      }
-
-      const due = new Date();
-      due.setDate(due.getDate() + 14);
-      const reqId = `REQ-${Date.now().toString().slice(-6)}-${Math.random()
-        .toString(36)
-        .slice(2, 4)
-        .toUpperCase()}`;
-      const coverUrl = bookRow.processed_image_url || bookRow.original_image_url || payload.book.processedImage;
-      const ownerName = bookRow.student_name || payload.book.student || 'Campus Student';
-      const ownerEmail = (bookRow.student_email || payload.book.studentEmail || 'campus-owner@almanak.local').trim();
-      const requesterEmail = authUser.email.trim().toLowerCase();
-
-      // 3. Insert genuine request into public.exchanges and await DB confirmation
-      const { data: insertedRow, error: insertError } = await client
-        .from('exchanges')
-        .insert({
-          id: reqId,
-          book_id: bookRow.id,
-          book_title: bookRow.title,
-          book_author: bookRow.author,
-          book_image: coverUrl,
-          book_cover_url: coverUrl,
-          requester_id: authUser.id,
-          requester_name: payload.requesterName,
-          requester_email: requesterEmail,
-          requester_department: payload.requesterDepartment || null,
-          requester_student_id: payload.requesterStudentId || null,
-          owner_id: bookRow.user_id || null,
-          owner_name: ownerName,
-          owner_email: ownerEmail,
-          status: 'Pending',
-          scheduled_meeting: `${payload.pickupZone} (${payload.preferredSlot})`,
-          pickup_zone: payload.pickupZone,
-          preferred_slot: payload.preferredSlot,
-          exchange_type: payload.exchangeType,
-          offered_book_title: payload.offeredBookTitle || null,
-          handover_notes: payload.note,
-          due_date: payload.exchangeType === 'Borrow' ? due.toISOString().split('T')[0] : null,
-          updated_at: new Date().toISOString(),
-        })
-        .select('*')
-        .single();
-
-      if (insertError || !insertedRow) {
-        if (insertError?.code === '23505') {
-          return {
-            ok: false,
-            error: 'You already have an active request for this book.',
-          };
-        }
-        return {
-          ok: false,
-          error:
-            insertError?.message ||
-            'Database rejected the request. Ensure your account is active and eligible.',
-        };
-      }
-
-      const mappedRequest = mapDbRowToExchange(insertedRow);
-
-      // 4. Record persistent Admin & Owner notifications only after confirmed DB insert
-      const adminNotifId = `NTF-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      await client.from('campus_notifications').insert({
-        id: adminNotifId,
-        target_email: 'ADMIN',
-        title: `New ${payload.exchangeType === 'Borrow' ? 'Borrow Request' : 'Exchange Request'} (${mappedRequest.id})`,
-        message: `${payload.requesterName} requested "${bookRow.title}" from ${ownerName} (${payload.pickupZone}).`,
-        type: 'exchange',
-        related_request_id: mappedRequest.id,
-        actor_name: payload.requesterName,
-        actor_email: requesterEmail,
-        is_read: false,
-      });
-
-      if (bookRow.student_email && ownerEmail !== requesterEmail) {
-        const ownerNotifId = `NTF-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        await client.from('campus_notifications').insert({
-          id: ownerNotifId,
-          target_email: ownerEmail,
-          title: `New ${payload.exchangeType === 'Borrow' ? 'Borrowing' : 'Exchange'} Request: "${bookRow.title}"`,
-          message: `${payload.requesterName} submitted a request (${mappedRequest.id}) for ${payload.pickupZone}.`,
-          type: 'exchange',
-          related_request_id: mappedRequest.id,
-          actor_name: payload.requesterName,
-          actor_email: requesterEmail,
-          is_read: false,
-        });
-      }
-
-      return { ok: true, request: mappedRequest };
-    } catch (err: any) {
-      return {
-        ok: false,
-        error: err?.message || 'Unexpected error while submitting request.',
-      };
-    }
-  },
-
-  // 8. Update borrow/exchange/return status in Supabase (awaits DB confirmation)
-  async updateExchange(
-    id: string,
-    updates: Partial<{
-      status: ExchangeStatus;
-      pickupPin: string;
-      completedAt: string;
-      returnRequestedAt: string;
-      returnNote: string;
-      returnedAt: string;
-    }>
+  async submitBorrowRequest(
+    bookId: string,
+    note?: string
   ): Promise<{ ok: boolean; request?: ExchangeRequest; error?: string }> {
     const client = getSupabaseClient();
     if (!client) return { ok: false, error: 'Supabase is not configured.' };
 
-    try {
-      const { data: authData } = await client.auth.getUser();
-      if (!authData?.user) {
-        return { ok: false, error: 'Authentication required to update requests.' };
-      }
+    const { data, error } = await client.rpc('submit_borrow_request', {
+      p_book_id: bookId,
+      p_note: note?.trim() || null,
+    });
 
-      const payload: Record<string, any> = {
-        updated_at: new Date().toISOString(),
+    if (error || !data) {
+      return {
+        ok: false,
+        error: error?.message || 'Could not submit borrowing request.',
       };
-      if (updates.status !== undefined) payload.status = updates.status;
-      if (updates.pickupPin !== undefined) payload.pickup_pin = updates.pickupPin;
-      if (updates.completedAt !== undefined) payload.completed_at = updates.completedAt;
-      if (updates.returnRequestedAt !== undefined) {
-        payload.return_requested_at = updates.returnRequestedAt;
-      }
-      if (updates.returnNote !== undefined) payload.return_note = updates.returnNote;
-      if (updates.returnedAt !== undefined) payload.returned_at = updates.returnedAt;
+    }
 
-      const { data, error } = await client
-        .from('exchanges')
-        .update(payload)
-        .eq('id', id)
-        .select('*')
-        .single();
+    return { ok: true, request: mapDbRowToExchange(data) };
+  },
 
-      if (error || !data) {
-        return {
-          ok: false,
-          error: error?.message || 'Could not update request status in Supabase.',
-        };
-      }
-      return { ok: true, request: mapDbRowToExchange(data) };
-    } catch (err: any) {
-      return { ok: false, error: err?.message || 'Network error updating request.' };
+  async processBorrowRequest(params: {
+    requestId: string;
+    action: 'accept' | 'reject';
+    meetupLocation?: string;
+    meetupInstructions?: string;
+    returnDeadline?: string;
+    reason?: string;
+  }): Promise<{ ok: boolean; request?: ExchangeRequest; error?: string }> {
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, error: 'Supabase is not configured.' };
+
+    const deadlineIso =
+      params.action === 'accept' && params.returnDeadline
+        ? params.returnDeadline.includes('T')
+          ? params.returnDeadline
+          : `${params.returnDeadline}T23:59:59.000Z`
+        : null;
+
+    const { data, error } = await client.rpc('process_borrow_request', {
+      p_request_id: params.requestId,
+      p_action: params.action,
+      p_meetup_location: params.meetupLocation?.trim() || null,
+      p_meetup_instructions: params.meetupInstructions?.trim() || null,
+      p_return_deadline: deadlineIso,
+      p_reason: params.reason?.trim() || null,
+    });
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not process request.' };
+    }
+    return { ok: true, request: mapDbRowToExchange(data) };
+  },
+
+  async cancelBorrowRequest(
+    requestId: string
+  ): Promise<{ ok: boolean; request?: ExchangeRequest; error?: string }> {
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, error: 'Supabase is not configured.' };
+
+    const { data, error } = await client.rpc('cancel_borrow_request', {
+      p_request_id: requestId,
+    });
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not cancel request.' };
+    }
+    return { ok: true, request: mapDbRowToExchange(data) };
+  },
+
+  async confirmBookHandover(
+    requestId: string
+  ): Promise<{ ok: boolean; request?: ExchangeRequest; error?: string }> {
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, error: 'Supabase is not configured.' };
+
+    const { data, error } = await client.rpc('confirm_book_handover', {
+      p_request_id: requestId,
+    });
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not confirm physical handover.' };
+    }
+    return { ok: true, request: mapDbRowToExchange(data) };
+  },
+
+  async confirmBookReturn(
+    requestId: string
+  ): Promise<{ ok: boolean; request?: ExchangeRequest; error?: string }> {
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, error: 'Supabase is not configured.' };
+
+    const { data, error } = await client.rpc('confirm_book_return', {
+      p_request_id: requestId,
+    });
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || 'Could not confirm return.' };
+    }
+    return { ok: true, request: mapDbRowToExchange(data) };
+  },
+
+  async checkOverdueBorrowings(): Promise<number> {
+    const client = getSupabaseClient();
+    if (!client) return 0;
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session) return 0;
+      const { data } = await client.rpc('check_and_notify_overdue_borrowings');
+      return typeof data === 'number' ? data : 0;
+    } catch {
+      return 0;
     }
   },
 
-  // 9. Fetch persistent notifications for Admin Portal or current student
   async fetchNotifications(): Promise<CampusNotification[] | null> {
     const client = getSupabaseClient();
     if (!client) return null;
 
     try {
       const { data: sessionData } = await client.auth.getSession();
-      if (!sessionData?.session) return null;
+      if (!sessionData?.session) return [];
 
       const { data, error } = await client
         .from('campus_notifications')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(100);
+        .limit(120);
 
       if (error || !Array.isArray(data)) return null;
       return data.map(mapDbRowToNotification);
     } catch {
       return null;
-    }
-  },
-
-  // 10. Persist a notification/update to Supabase (e.g. targetEmail = 'ADMIN')
-  async insertNotification(
-    notif: CampusNotification,
-    actorEmail?: string,
-    actorName?: string
-  ): Promise<boolean> {
-    const client = getSupabaseClient();
-    if (!client) return false;
-
-    try {
-      const { data: sessionData } = await client.auth.getSession();
-      if (!sessionData?.session) return false;
-
-      const { error } = await client.from('campus_notifications').insert({
-        id: notif.id,
-        target_email: notif.targetEmail,
-        title: notif.title,
-        message: notif.message,
-        type: notif.type,
-        related_request_id: notif.relatedRequestId || null,
-        actor_name: actorName || notif.actorName || null,
-        actor_email: actorEmail || notif.actorEmail || sessionData.session.user.email || null,
-        is_read: notif.read,
-      });
-
-      if (error) {
-        console.warn('Could not persist notification to Supabase:', error.message);
-        return false;
-      }
-      return true;
-    } catch {
-      return false;
     }
   },
 

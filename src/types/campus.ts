@@ -1,5 +1,26 @@
-export type BookStatus = 'Approved' | 'Pending Review' | 'Rejected';
-export type BookAvailability = 'Available' | 'Reserved' | 'Exchanged';
+export type BookStatus = 'Pending Review' | 'Approved' | 'Rejected' | 'Removed';
+export type BookAvailability = 'Available' | 'Currently Borrowed' | 'Reserved' | 'Exchanged';
+
+export type StudentNavTab =
+  | 'home'
+  | 'discover'
+  | 'my-books'
+  | 'my-requests'
+  | 'my-borrowings'
+  | 'notifications'
+  | 'profile';
+
+export type AdminSidebarTab =
+  | 'overview'
+  | 'book-approvals'
+  | 'all-books'
+  | 'borrowing-records'
+  | 'overdue'
+  | 'students'
+  | 'notifications'
+  | 'reports'
+  | 'settings';
+
 export type LendingMode =
   | 'Borrow or Exchange'
   | 'Borrow Only'
@@ -23,12 +44,15 @@ export interface BookItem {
   student: string;
   studentEmail?: string;
   ownerId?: string;
+  ownerAuthId?: string;
+  ownerDepartment?: string;
   description: string;
   pickupZone?: string;
   lendingMode?: LendingMode;
   semesterTag?: string;
   adminNotes?: string;
   reviewedBy?: string;
+  reviewedAt?: string;
   isbn?: string;
   isbn10?: string;
   isbn13?: string;
@@ -43,7 +67,7 @@ export interface BookItem {
   exchangeAvailable?: boolean;
   isReported?: boolean;
   reportReason?: string;
-  processingLog: {
+  processingLog?: {
     detected: boolean;
     backgroundRemoved: boolean;
     perspectiveCorrected: boolean;
@@ -85,27 +109,13 @@ export interface DbStudentAdminRecord {
   account_linked_at: string | null;
 }
 
-export interface ScholarProfile {
-  id: string;
-  name: string;
-  email: string;
-  studentId: string; // e.g. 1KS22CS089
-  department: string;
-  year: string;
-  verified: boolean;
-  booksShared: number;
-  booksBorrowed: number;
-  joinedAt: string;
-  favoriteNook?: string;
-}
-
 export type ExchangeStatus =
   | 'Pending'
-  | 'Approved for Pickup'
-  | 'Completed'
-  | 'Return Requested'
+  | 'Accepted'
+  | 'Active'
   | 'Returned'
-  | 'Declined';
+  | 'Rejected'
+  | 'Cancelled';
 
 export interface ExchangeRequest {
   id: string;
@@ -116,25 +126,81 @@ export interface ExchangeRequest {
   ownerId?: string;
   ownerName: string;
   ownerEmail: string;
+  ownerDepartment?: string;
   requesterId?: string;
   requesterName: string;
   requesterEmail: string;
   requesterDepartment?: string;
   requesterStudentId?: string;
   pickupZone: string;
-  preferredSlot: string;
+  meetupLocation?: string;
+  meetupInstructions?: string;
+  preferredSlot?: string;
   exchangeType: 'Borrow' | 'Book Swap';
   note: string;
   status: ExchangeStatus;
-  pickupPin?: string;
+  returnDeadline?: string;
   dueDate?: string;
+  acceptedAt?: string;
+  handedOverAt?: string;
+  rejectedAt?: string;
+  cancelledAt?: string;
+  returnedAt?: string;
+  rejectionReason?: string;
+  overdueNotifiedAt?: string;
+  pickupPin?: string;
   returnRequestedAt?: string;
   returnNote?: string;
-  returnedAt?: string;
   offeredBookTitle?: string;
   createdAt: string;
+  createdAtIso: string;
   updatedAt?: string;
   completedAt?: string;
+}
+
+export type NotificationType =
+  | 'approval'
+  | 'exchange'
+  | 'bounty'
+  | 'announcement'
+  | 'return'
+  | 'borrow_request'
+  | 'request_accepted'
+  | 'request_rejected'
+  | 'request_cancelled'
+  | 'handover'
+  | 'overdue'
+  | 'book_submitted';
+
+export interface CampusNotification {
+  id: string;
+  targetEmail: string; // 'ALL' | 'ADMIN' | student email
+  title: string;
+  message: string;
+  time: string;
+  read: boolean;
+  type: NotificationType;
+  relatedRequestId?: string;
+  relatedBookId?: string;
+  linkView?: string;
+  actorName?: string;
+  actorEmail?: string;
+  createdAt?: string;
+}
+
+// Legacy exports kept optional for unused route files
+export interface ScholarProfile {
+  id: string;
+  name: string;
+  email: string;
+  studentId: string;
+  department: string;
+  year: string;
+  verified: boolean;
+  booksShared: number;
+  booksBorrowed: number;
+  joinedAt: string;
+  favoriteNook?: string;
 }
 
 export interface CampusNook {
@@ -202,18 +268,4 @@ export interface CampusAnnouncement {
   publishedBy: string;
   publishedAt: string;
   pinned: boolean;
-}
-
-export interface CampusNotification {
-  id: string;
-  targetEmail: string; // 'ALL' or specific email or 'ADMIN'
-  title: string;
-  message: string;
-  time: string;
-  read: boolean;
-  type: 'approval' | 'exchange' | 'bounty' | 'announcement' | 'return';
-  relatedRequestId?: string;
-  actorName?: string;
-  actorEmail?: string;
-  createdAt?: string;
 }

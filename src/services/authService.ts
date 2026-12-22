@@ -32,9 +32,6 @@ function logAuthDiagnostic(
   });
 }
 
-const GENERIC_SIGNUP_ERROR =
-  'Unable to create an account with this email address. Please ensure you use your active registered campus email, or contact the platform admin.';
-
 export interface AuthActionResult<T = void> {
   ok: boolean;
   message?: string;
@@ -70,7 +67,8 @@ function buildStudentSession(profile: Record<string, any>, fallbackEmail: string
   const usn = String(profile.usn || '').trim();
   const dept = String(profile.department || '').trim();
   const sem = String(profile.semester || '').trim();
-  const arrears = profile.arrears !== undefined && profile.arrears !== null ? String(profile.arrears) : '0';
+  const arrears =
+    profile.arrears !== undefined && profile.arrears !== null ? String(profile.arrears) : '0';
 
   return {
     authUserId: String(profile.auth_user_id || ''),
@@ -88,75 +86,6 @@ function buildStudentSession(profile: Record<string, any>, fallbackEmail: string
 export const authService = {
   isReady(): boolean {
     return getSupabaseClient() !== null;
-  },
-
-  async signUpStudent(rawEmail: string, password: string): Promise<AuthActionResult> {
-    const client = getSupabaseClient();
-    if (!client) {
-      return {
-        ok: false,
-        message: 'Authentication service is not configured. Check your Supabase environment settings.',
-      };
-    }
-
-    const email = normalizeEmail(rawEmail);
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email) || isAllowedAdminEmail(email)) {
-      return { ok: false, message: GENERIC_SIGNUP_ERROR };
-    }
-
-    const strengthError = validatePasswordStrength(password);
-    if (strengthError) {
-      return { ok: false, message: strengthError };
-    }
-
-    try {
-      const { data, error } = await client.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: window.location.origin,
-        },
-      });
-
-      if (error) {
-        logAuthDiagnostic('signUpStudent', error as any);
-        const errStatus = (error as any).status;
-        const errCode = (error as any).code;
-        if (errStatus === 429 || errCode === 'over_email_send_rate_limit') {
-          return {
-            ok: false,
-            message:
-              'Too many verification emails sent right now (email rate limit exceeded). Configure Custom SMTP in Supabase or try again shortly.',
-          };
-        }
-        return { ok: false, message: GENERIC_SIGNUP_ERROR };
-      }
-
-      // Supabase returns empty identities if user already exists (anti-enumeration)
-      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        logAuthDiagnostic('signUpStudent:duplicate_or_masked', {
-          status: 400,
-          code: 'user_already_exists_or_masked',
-          message: 'Signup returned empty identities array.',
-        });
-        return { ok: false, message: GENERIC_SIGNUP_ERROR };
-      }
-
-      // Ensure no unverified session remains active before email confirmation
-      if (data.session && !data.user?.email_confirmed_at) {
-        await client.auth.signOut();
-      }
-
-      return {
-        ok: true,
-        needsEmailVerification: true,
-        message:
-          'Account created! Please check your registered email inbox and click the verification link before signing in.',
-      };
-    } catch {
-      return { ok: false, message: GENERIC_SIGNUP_ERROR };
-    }
   },
 
   async signInStudent(rawEmail: string, password: string): Promise<AuthActionResult<UserSession>> {
