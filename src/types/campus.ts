@@ -98,7 +98,13 @@ export interface ScholarProfile {
   favoriteNook?: string;
 }
 
-export type ExchangeStatus = 'Pending' | 'Approved for Pickup' | 'Completed' | 'Declined';
+export type ExchangeStatus =
+  | 'Pending'
+  | 'Approved for Pickup'
+  | 'Completed'
+  | 'Return Requested'
+  | 'Returned'
+  | 'Declined';
 
 export interface ExchangeRequest {
   id: string;
@@ -117,6 +123,8 @@ export interface ExchangeRequest {
   status: ExchangeStatus;
   pickupPin?: string;
   dueDate?: string;
+  returnRequestedAt?: string;
+  returnNote?: string;
   returnedAt?: string;
   offeredBookTitle?: string;
   createdAt: string;
@@ -197,5 +205,9 @@ export interface CampusNotification {
   message: string;
   time: string;
   read: boolean;
-  type: 'approval' | 'exchange' | 'bounty' | 'announcement';
+  type: 'approval' | 'exchange' | 'bounty' | 'announcement' | 'return';
+  relatedRequestId?: string;
+  actorName?: string;
+  actorEmail?: string;
+  createdAt?: string;
 }

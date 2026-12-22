@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { BookItem } from '@/types/campus';
+import { BookItem, CampusNotification, ExchangeRequest, ExchangeStatus } from '@/types/campus';
 
 const CONFIG_STORAGE_KEY = 'almanak_supabase_credentials';
 
@@ -124,6 +124,81 @@ function mapDbRowToBook(row: any): BookItem {
       confidence: '98.5%',
     },
     aspectRatio: row.aspect_ratio || 'aspect-[3/4]',
+  };
+}
+
+function mapExchangeStatus(raw: string): ExchangeStatus {
+  if (raw === 'Accepted') return 'Approved for Pickup';
+  if (raw === 'Exchanged') return 'Completed';
+  if (raw === 'Cancelled') return 'Declined';
+  if (
+    raw === 'Pending' ||
+    raw === 'Approved for Pickup' ||
+    raw === 'Completed' ||
+    raw === 'Return Requested' ||
+    raw === 'Returned' ||
+    raw === 'Declined'
+  ) {
+    return raw;
+  }
+  return 'Pending';
+}
+
+export function mapDbRowToExchange(row: any): ExchangeRequest {
+  return {
+    id: row.id,
+    bookId: row.book_id,
+    bookTitle: row.book_title || 'Campus Book',
+    bookAuthor: row.book_author || '',
+    bookImage: row.book_image || '',
+    ownerName: row.owner_name,
+    ownerEmail: row.owner_email,
+    requesterName: row.requester_name,
+    requesterEmail: row.requester_email,
+    pickupZone: row.pickup_zone || row.scheduled_meeting || '',
+    preferredSlot: row.preferred_slot || '',
+    exchangeType: row.exchange_type === 'Book Swap' ? 'Book Swap' : 'Borrow',
+    offeredBookTitle: row.offered_book_title || undefined,
+    note: row.handover_notes || '',
+    status: mapExchangeStatus(String(row.status || 'Pending')),
+    pickupPin: row.pickup_pin || undefined,
+    dueDate: row.due_date || undefined,
+    returnRequestedAt: row.return_requested_at
+      ? String(row.return_requested_at).split('T')[0]
+      : undefined,
+    returnNote: row.return_note || undefined,
+    returnedAt: row.returned_at ? String(row.returned_at).split('T')[0] : undefined,
+    createdAt: row.created_at
+      ? String(row.created_at).split('T')[0]
+      : new Date().toISOString().split('T')[0],
+    completedAt: row.completed_at ? String(row.completed_at).split('T')[0] : undefined,
+  };
+}
+
+export function mapDbRowToNotification(row: any): CampusNotification {
+  const created = row.created_at ? new Date(row.created_at) : null;
+  const formattedTime =
+    created && !Number.isNaN(created.getTime())
+      ? created.toLocaleString([], {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : 'Just now';
+
+  return {
+    id: row.id,
+    targetEmail: row.target_email,
+    title: row.title,
+    message: row.message,
+    time: formattedTime,
+    read: Boolean(row.is_read),
+    type: row.type || 'exchange',
+    relatedRequestId: row.related_request_id || undefined,
+    actorName: row.actor_name || undefined,
+    actorEmail: row.actor_email || undefined,
+    createdAt: row.created_at || undefined,
   };
 }
 
@@ -409,6 +484,180 @@ export const supabaseService = {
       );
     } catch (err) {
       console.warn('Could not sync profile to Supabase:', err);
+    }
+  },
+
+  // 6. Fetch borrow, exchange, and return requests visible to current user (all rows for Admin)
+  async fetchExchanges(): Promise<ExchangeRequest[] | null> {
+    const client = getSupabaseClient();
+    if (!client) return null;
+
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session) return null;
+
+      const { data, error } = await client
+        .from('exchanges')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error || !Array.isArray(data)) return null;
+      return data.map(mapDbRowToExchange);
+    } catch {
+      return null;
+    }
+  },
+
+  // 7. Insert a new borrow or exchange request into Supabase
+  async insertExchange(req: ExchangeRequest): Promise<boolean> {
+    const client = getSupabaseClient();
+    if (!client) return false;
+
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session) return false;
+
+      const { error } = await client.from('exchanges').insert({
+        id: req.id,
+        book_id: req.bookId,
+        book_title: req.bookTitle,
+        book_author: req.bookAuthor,
+        book_image: req.bookImage,
+        requester_name: req.requesterName,
+        requester_email: req.requesterEmail,
+        owner_name: req.ownerName,
+        owner_email: req.ownerEmail,
+        status: req.status,
+        scheduled_meeting: `${req.pickupZone} (${req.preferredSlot})`,
+        pickup_zone: req.pickupZone,
+        preferred_slot: req.preferredSlot,
+        exchange_type: req.exchangeType,
+        offered_book_title: req.offeredBookTitle || null,
+        handover_notes: req.note,
+        pickup_pin: req.pickupPin || null,
+        due_date: req.dueDate || null,
+        updated_at: new Date().toISOString(),
+      });
+
+      if (error) {
+        console.warn('Could not persist exchange request to Supabase:', error.message);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  // 8. Update borrow/exchange/return status in Supabase
+  async updateExchange(
+    id: string,
+    updates: Partial<{
+      status: ExchangeStatus;
+      pickupPin: string;
+      completedAt: string;
+      returnRequestedAt: string;
+      returnNote: string;
+      returnedAt: string;
+    }>
+  ): Promise<boolean> {
+    const client = getSupabaseClient();
+    if (!client) return false;
+
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session) return false;
+
+      const payload: Record<string, any> = {
+        updated_at: new Date().toISOString(),
+      };
+      if (updates.status !== undefined) payload.status = updates.status;
+      if (updates.pickupPin !== undefined) payload.pickup_pin = updates.pickupPin;
+      if (updates.completedAt !== undefined) payload.completed_at = updates.completedAt;
+      if (updates.returnRequestedAt !== undefined) {
+        payload.return_requested_at = updates.returnRequestedAt;
+      }
+      if (updates.returnNote !== undefined) payload.return_note = updates.returnNote;
+      if (updates.returnedAt !== undefined) payload.returned_at = updates.returnedAt;
+
+      const { error } = await client.from('exchanges').update(payload).eq('id', id);
+      if (error) {
+        console.warn('Could not update exchange in Supabase:', error.message);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  // 9. Fetch persistent notifications for Admin Portal or current student
+  async fetchNotifications(): Promise<CampusNotification[] | null> {
+    const client = getSupabaseClient();
+    if (!client) return null;
+
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session) return null;
+
+      const { data, error } = await client
+        .from('campus_notifications')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (error || !Array.isArray(data)) return null;
+      return data.map(mapDbRowToNotification);
+    } catch {
+      return null;
+    }
+  },
+
+  // 10. Persist a notification/update to Supabase (e.g. targetEmail = 'ADMIN')
+  async insertNotification(
+    notif: CampusNotification,
+    actorEmail?: string,
+    actorName?: string
+  ): Promise<boolean> {
+    const client = getSupabaseClient();
+    if (!client) return false;
+
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session) return false;
+
+      const { error } = await client.from('campus_notifications').insert({
+        id: notif.id,
+        target_email: notif.targetEmail,
+        title: notif.title,
+        message: notif.message,
+        type: notif.type,
+        related_request_id: notif.relatedRequestId || null,
+        actor_name: actorName || notif.actorName || null,
+        actor_email: actorEmail || notif.actorEmail || sessionData.session.user.email || null,
+        is_read: notif.read,
+      });
+
+      if (error) {
+        console.warn('Could not persist notification to Supabase:', error.message);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async markNotificationsRead(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session) return;
+      await client.from('campus_notifications').update({ is_read: true }).in('id', ids);
+    } catch {
+      // ignore
     }
   },
 };

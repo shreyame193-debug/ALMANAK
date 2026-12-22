@@ -57,7 +57,9 @@ export function BookDetailModal({
     (ex) =>
       ex.bookId === book.id &&
       ex.requesterEmail === currentUser.email &&
-      ex.status !== 'Declined'
+      ex.status !== 'Declined' &&
+      ex.status !== 'Returned' &&
+      !ex.returnedAt
   );
 
   const [showRequestForm, setShowRequestForm] = useState(false);
@@ -306,7 +308,7 @@ export function BookDetailModal({
                 </div>
                 {!isOwner && !existingRequest && book.availability === 'Available' && (
                   <p className="text-xs text-[#4A3B31] font-medium">
-                    Submit a borrowing or exchange request and track approval in <strong>My Books &amp; Requests</strong>. Coordinate pickup and return directly with the book owner.
+                    Submit a borrowing or exchange request to notify the book owner and the Admin Portal. Track status and submit return updates in <strong>My Books &amp; Requests</strong>.
                   </p>
                 )}
               </div>

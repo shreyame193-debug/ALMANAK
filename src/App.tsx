@@ -295,10 +295,98 @@ export function App() {
     }
   };
 
-  // Sync verified catalogue from Supabase on load
+  // Sync verified catalogue, requests, and admin/student notifications from Supabase
+  const syncExchangesAndNotifications = async () => {
+    if (!supabaseService.isConfigured()) return;
+    const [remoteExchanges, remoteNotifications] = await Promise.all([
+      supabaseService.fetchExchanges(),
+      supabaseService.fetchNotifications(),
+    ]);
+
+    if (remoteExchanges) {
+      setExchanges((prev) => {
+        const remoteMap = new Map(remoteExchanges.map((r) => [r.id, r]));
+        const localOnly = prev.filter((r) => !remoteMap.has(r.id));
+        return [...remoteExchanges, ...localOnly];
+      });
+    }
+
+    if (remoteNotifications) {
+      setNotifications((prev) => {
+        const remoteMap = new Map(remoteNotifications.map((n) => [n.id, n]));
+        const localOnly = prev.filter((n) => !remoteMap.has(n.id));
+        return [...remoteNotifications, ...localOnly].slice(0, 120);
+      });
+    }
+  };
+
+  // Sync verified catalogue & requests from Supabase on load
   useEffect(() => {
     syncBooksFromDatabase();
+    syncExchangesAndNotifications();
   }, []);
+
+  // Re-sync live updates whenever currentUser changes, across browser tabs, and via Supabase Realtime
+  useEffect(() => {
+    if (!currentUser) return;
+    syncExchangesAndNotifications();
+
+    const handleStorageSync = (e: StorageEvent) => {
+      if (!e.newValue) return;
+      try {
+        if (e.key === STORAGE_KEYS.exchanges) {
+          const parsed = JSON.parse(e.newValue) as ExchangeRequest[];
+          if (Array.isArray(parsed)) setExchanges(parsed);
+        } else if (e.key === STORAGE_KEYS.notifications) {
+          const parsed = JSON.parse(e.newValue) as CampusNotification[];
+          if (Array.isArray(parsed)) setNotifications(parsed);
+        } else if (e.key === STORAGE_KEYS.books) {
+          const parsed = JSON.parse(e.newValue) as BookItem[];
+          if (Array.isArray(parsed)) setBooks(parsed);
+        }
+      } catch {
+        // ignore cross-tab parse error
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+
+    const client = getSupabaseClient();
+    const channel = client
+      ?.channel(`almanak-live-${currentUser.role}-${currentUser.email}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'exchanges' },
+        () => {
+          syncExchangesAndNotifications();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'campus_notifications' },
+        (payload) => {
+          syncExchangesAndNotifications();
+          const row = payload.new as any;
+          if (currentUser.role === 'admin' && row?.target_email === 'ADMIN' && row?.title) {
+            showToast(`New update: ${row.title}`);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'books' },
+        () => {
+          syncBooksFromDatabase();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      window.removeEventListener('storage', handleStorageSync);
+      if (channel && client) {
+        client.removeChannel(channel);
+      }
+    };
+  }, [currentUser?.email, currentUser?.role]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.books, JSON.stringify(books));
@@ -333,14 +421,21 @@ export function App() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const pushNotification = (notif: Omit<CampusNotification, 'id' | 'time' | 'read'>) => {
+  const pushNotification = (
+    notif: Omit<CampusNotification, 'id' | 'time' | 'read'>
+  ) => {
     const newNotif: CampusNotification = {
       ...notif,
-      id: `NTF-${Date.now()}`,
+      id: `NTF-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       time: 'Just now',
       read: false,
+      actorName: notif.actorName || currentUser?.name,
+      actorEmail: notif.actorEmail || currentUser?.email,
     };
     setNotifications((prev) => [newNotif, ...prev]);
+    supabaseService
+      .insertNotification(newNotif, newNotif.actorEmail, newNotif.actorName)
+      .catch(() => {});
   };
 
   const userNotifications = currentUser
@@ -354,15 +449,18 @@ export function App() {
 
   const markAllRead = () => {
     if (!currentUser) return;
+    const idsToMark: string[] = [];
     setNotifications((prev) =>
       prev.map((n) => {
         const matches =
           currentUser.role === 'admin'
             ? n.targetEmail === 'ADMIN' || n.targetEmail === 'ALL'
             : n.targetEmail === currentUser.email || n.targetEmail === 'ALL';
+        if (matches && !n.read) idsToMark.push(n.id);
         return matches ? { ...n, read: true } : n;
       })
     );
+    supabaseService.markNotificationsRead(idsToMark).catch(() => {});
   };
 
   const toggleWishlist = (bookId: string, e?: React.MouseEvent) => {
@@ -469,7 +567,10 @@ export function App() {
     const due = new Date();
     due.setDate(due.getDate() + 14);
     const req: ExchangeRequest = {
-      id: `REQ-${Math.floor(100 + Math.random() * 900)}`,
+      id: `REQ-${Date.now().toString().slice(-5)}-${Math.random()
+        .toString(36)
+        .slice(2, 4)
+        .toUpperCase()}`,
       bookId: payload.book.id,
       bookTitle: payload.book.title,
       bookAuthor: payload.book.author,
@@ -489,19 +590,26 @@ export function App() {
     };
 
     setExchanges((prev) => [req, ...prev]);
+    supabaseService.insertExchange(req).catch(() => {});
     pushNotification({
       targetEmail: req.ownerEmail,
       title: `New ${req.exchangeType === 'Borrow' ? 'Borrowing' : 'Exchange'} Request: "${req.bookTitle}"`,
-      message: `${currentUser.name} sent a ${req.exchangeType === 'Borrow' ? 'borrowing request' : 'book exchange proposal'} for ${req.pickupZone}.`,
+      message: `${currentUser.name} sent a ${
+        req.exchangeType === 'Borrow' ? 'borrowing request' : 'book exchange proposal'
+      } for ${req.pickupZone}.`,
       type: 'exchange',
+      relatedRequestId: req.id,
     });
     pushNotification({
       targetEmail: 'ADMIN',
-      title: `New Request ${req.id}`,
-      message: `${currentUser.name} requested "${req.bookTitle}" from ${req.ownerName}.`,
+      title: `New ${req.exchangeType === 'Borrow' ? 'Borrow Request' : 'Exchange Request'} (${req.id})`,
+      message: `${currentUser.name} requested to ${
+        req.exchangeType === 'Borrow' ? 'borrow' : 'exchange for'
+      } "${req.bookTitle}" from ${req.ownerName} at ${req.pickupZone}.`,
       type: 'exchange',
+      relatedRequestId: req.id,
     });
-    showToast('Request sent! Track its status in My Books & Requests.');
+    showToast('Request sent! Admin Portal and the book owner have been notified.');
   };
 
   // Issue 4-digit Pickup PIN (Owner or Admin)
@@ -517,12 +625,30 @@ export function App() {
     setBooks((prev) =>
       prev.map((b) => (b.id === req.bookId ? { ...b, availability: 'Reserved' } : b))
     );
+    supabaseService
+      .updateExchange(requestId, { status: 'Approved for Pickup', pickupPin: pin })
+      .catch(() => {});
+    if (currentUser?.role === 'admin') {
+      supabaseService.updateBookListing(req.bookId, { availability: 'Reserved' }).catch(() => {});
+    }
     pushNotification({
       targetEmail: req.requesterEmail,
       title: `Request Approved — PIN #${pin}`,
-      message: `Meet ${req.ownerName} at ${req.pickupZone} (${req.preferredSlot}) to complete your ${req.exchangeType === 'Borrow' ? 'borrowing' : 'exchange'}.`,
+      message: `Meet ${req.ownerName} at ${req.pickupZone} (${req.preferredSlot}) to complete your ${
+        req.exchangeType === 'Borrow' ? 'borrowing' : 'exchange'
+      }.`,
       type: 'exchange',
+      relatedRequestId: req.id,
     });
+    if (currentUser?.role !== 'admin') {
+      pushNotification({
+        targetEmail: 'ADMIN',
+        title: `Owner Approved Pickup (${req.id})`,
+        message: `${req.ownerName} approved ${req.requesterName}'s request for "${req.bookTitle}" with PIN #${pin}.`,
+        type: 'exchange',
+        relatedRequestId: req.id,
+      });
+    }
     showToast(`Approved with handover PIN #${pin}`);
   };
 
@@ -535,13 +661,14 @@ export function App() {
       return;
     }
 
+    const today = new Date().toISOString().split('T')[0];
     setExchanges((prev) =>
       prev.map((r) =>
         r.id === requestId
           ? {
               ...r,
               status: 'Completed',
-              completedAt: new Date().toISOString().split('T')[0],
+              completedAt: today,
             }
           : r
       )
@@ -549,6 +676,15 @@ export function App() {
     setBooks((prev) =>
       prev.map((b) => (b.id === req.bookId ? { ...b, availability: 'Exchanged' } : b))
     );
+    supabaseService
+      .updateExchange(requestId, {
+        status: 'Completed',
+        completedAt: new Date().toISOString(),
+      })
+      .catch(() => {});
+    if (currentUser?.role === 'admin') {
+      supabaseService.updateBookListing(req.bookId, { availability: 'Exchanged' }).catch(() => {});
+    }
     setScholars((prev) =>
       prev.map((s) =>
         s.email === req.requesterEmail
@@ -562,31 +698,102 @@ export function App() {
       title: `Handover Confirmed: ${req.bookTitle}`,
       message:
         req.exchangeType === 'Borrow'
-          ? 'Enjoy reading! Coordinate the return directly with the book owner when finished.'
+          ? 'Enjoy reading! Submit a return request in My Activity when you are ready to return this book.'
           : 'Your book exchange is complete. Added to My Activity!',
       type: 'exchange',
+      relatedRequestId: req.id,
     });
     showToast(`Handover completed for ${req.bookTitle}`);
   };
 
-  // Mark a borrowed book returned to owner
+  // Student submits a Return Request (updates Admin Portal & Book Owner)
+  const handleRequestReturn = (requestId: string, returnNote?: string) => {
+    const req = exchanges.find((r) => r.id === requestId);
+    if (!req) return;
+    const today = new Date().toISOString().split('T')[0];
+    const cleanNote = returnNote?.trim() || 'Ready to return the book at the campus meetup spot.';
+    setExchanges((prev) =>
+      prev.map((r) =>
+        r.id === requestId
+          ? {
+              ...r,
+              status: 'Return Requested',
+              returnRequestedAt: today,
+              returnNote: cleanNote,
+            }
+          : r
+      )
+    );
+    supabaseService
+      .updateExchange(requestId, {
+        status: 'Return Requested',
+        returnRequestedAt: new Date().toISOString(),
+        returnNote: cleanNote,
+      })
+      .catch(() => {});
+    pushNotification({
+      targetEmail: req.ownerEmail,
+      title: `Return Request: "${req.bookTitle}"`,
+      message: `${req.requesterName} wants to return your book (${req.pickupZone}). Note: "${cleanNote}"`,
+      type: 'return',
+      relatedRequestId: req.id,
+    });
+    pushNotification({
+      targetEmail: 'ADMIN',
+      title: `Return Request (${req.id}): "${req.bookTitle}"`,
+      message: `${req.requesterName} requested to return "${req.bookTitle}" to ${req.ownerName} at ${req.pickupZone}.`,
+      type: 'return',
+      relatedRequestId: req.id,
+    });
+    showToast('Return request sent! Admin Portal and the book owner have been updated.');
+  };
+
+  // Confirm return completed (Admin or Book Owner) & restore book availability
   const handleMarkBorrowReturned = (requestId: string) => {
     const req = exchanges.find((r) => r.id === requestId);
     if (!req) return;
     const today = new Date().toISOString().split('T')[0];
     setExchanges((prev) =>
-      prev.map((r) => (r.id === requestId ? { ...r, returnedAt: today } : r))
+      prev.map((r) =>
+        r.id === requestId ? { ...r, status: 'Returned', returnedAt: today } : r
+      )
     );
     setBooks((prev) =>
       prev.map((b) => (b.id === req.bookId ? { ...b, availability: 'Available' } : b))
     );
+    supabaseService
+      .updateExchange(requestId, {
+        status: 'Returned',
+        returnedAt: new Date().toISOString(),
+      })
+      .catch(() => {});
+    if (currentUser?.role === 'admin') {
+      supabaseService.updateBookListing(req.bookId, { availability: 'Available' }).catch(() => {});
+    }
     pushNotification({
       targetEmail: req.ownerEmail,
       title: `Book Returned: ${req.bookTitle}`,
-      message: `${req.requesterName} returned your book. Your listing is marked Available again.`,
-      type: 'exchange',
+      message: `${req.requesterName}'s return is confirmed. Your listing is marked Available again.`,
+      type: 'return',
+      relatedRequestId: req.id,
     });
-    showToast('Marked returned to owner and listing restored to Available');
+    pushNotification({
+      targetEmail: req.requesterEmail,
+      title: `Return Confirmed: ${req.bookTitle}`,
+      message: `Your return of "${req.bookTitle}" to ${req.ownerName} is completed.`,
+      type: 'return',
+      relatedRequestId: req.id,
+    });
+    if (currentUser?.role !== 'admin') {
+      pushNotification({
+        targetEmail: 'ADMIN',
+        title: `Return Confirmed (${req.id}): "${req.bookTitle}"`,
+        message: `${req.ownerName} confirmed receiving "${req.bookTitle}" back from ${req.requesterName}.`,
+        type: 'return',
+        relatedRequestId: req.id,
+      });
+    }
+    showToast('Return confirmed and book listing restored to Available');
   };
 
   const handleDeclineRequest = (requestId: string) => {
@@ -594,6 +801,7 @@ export function App() {
     setExchanges((prev) =>
       prev.map((r) => (r.id === requestId ? { ...r, status: 'Declined' } : r))
     );
+    supabaseService.updateExchange(requestId, { status: 'Declined' }).catch(() => {});
     if (req) {
       setBooks((prev) =>
         prev.map((b) =>
@@ -602,12 +810,25 @@ export function App() {
             : b
         )
       );
+      if (currentUser?.role === 'admin') {
+        supabaseService.updateBookListing(req.bookId, { availability: 'Available' }).catch(() => {});
+      }
       pushNotification({
         targetEmail: req.requesterEmail,
         title: `Request Declined: ${req.bookTitle}`,
         message: 'Check Discover Books for other student-listed copies or post a wanted book request.',
         type: 'exchange',
+        relatedRequestId: req.id,
       });
+      if (currentUser?.role !== 'admin') {
+        pushNotification({
+          targetEmail: 'ADMIN',
+          title: `Request Declined (${req.id})`,
+          message: `${req.ownerName} declined ${req.requesterName}'s request for "${req.bookTitle}".`,
+          type: 'exchange',
+          relatedRequestId: req.id,
+        });
+      }
     }
     showToast('Request rejected');
   };
@@ -961,6 +1182,7 @@ export function App() {
             onUpdateProgress={(bookId, pct) =>
               setReadingProgress((prev) => ({ ...prev, [bookId]: pct }))
             }
+            onRequestReturn={handleRequestReturn}
             onMarkReturned={handleMarkBorrowReturned}
           />
         )}
@@ -1069,7 +1291,13 @@ export function App() {
             scholars={scholars}
             dbStudents={dbStudents}
             announcements={announcements}
+            notifications={notifications}
             bounties={bounties}
+            onRefreshUpdates={() => {
+              syncBooksFromDatabase();
+              syncExchangesAndNotifications();
+              showToast('Synced latest student borrow & return updates');
+            }}
             onUpdateBookStatus={handleUpdateBookStatus}
             onDeleteBook={handleDeleteBook}
             onInspectOriginal={(book) => setAdminInspectBook(book)}
@@ -2742,6 +2970,7 @@ function MyShelfView({
   onUpdateMyBook,
   onDeleteMyBook,
   onUpdateProgress,
+  onRequestReturn,
   onMarkReturned,
 }: {
   currentUser: UserSession;
@@ -2772,11 +3001,13 @@ function MyShelfView({
   ) => void;
   onDeleteMyBook: (bookId: string) => void;
   onUpdateProgress: (bookId: string, pct: number) => void;
+  onRequestReturn: (reqId: string, returnNote?: string) => void;
   onMarkReturned: (reqId: string) => void;
 }) {
   const [shelfTab, setShelfTab] = useState<'mybooks' | 'requests' | 'activity' | 'saved'>(
     'mybooks'
   );
+  const [returnNotes, setReturnNotes] = useState<Record<string, string>>({});
   const [editingBookId, setEditingBookId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editAuthor, setEditAuthor] = useState('');
@@ -2795,7 +3026,11 @@ function MyShelfView({
   const myActivity = exchanges.filter(
     (e) =>
       (e.requesterEmail === currentUser.email || e.ownerEmail === currentUser.email) &&
-      (e.status === 'Completed' || e.status === 'Approved for Pickup' || Boolean(e.returnedAt))
+      (e.status === 'Completed' ||
+        e.status === 'Approved for Pickup' ||
+        e.status === 'Return Requested' ||
+        e.status === 'Returned' ||
+        Boolean(e.returnedAt))
   );
   const savedBooks = books.filter((b) => wishlist.includes(b.id));
 
@@ -2837,10 +3072,14 @@ function MyShelfView({
     if (req.status === 'Declined') {
       return 'This request was declined because the book was already claimed or unavailable at that time.';
     }
+    if (req.status === 'Return Requested') {
+      return `Return request sent on ${req.returnRequestedAt || 'today'} — Admin Portal and ${req.ownerName} have been notified to confirm the return.`;
+    }
+    if (req.status === 'Returned' || req.returnedAt) {
+      return `Returned to ${req.ownerName} on ${req.returnedAt || 'today'}.`;
+    }
     if (req.status === 'Completed' && req.exchangeType === 'Borrow') {
-      return req.returnedAt
-        ? `Returned to ${req.ownerName} on ${req.returnedAt}.`
-        : `Active borrowing in progress. Coordinate the return with ${req.ownerName} according to your borrowing arrangement${req.dueDate ? ` (target return: ${req.dueDate})` : ''}.`;
+      return `Active borrowing in progress. Coordinate the return with ${req.ownerName} and click Send Return Request when returning${req.dueDate ? ` (target return: ${req.dueDate})` : ''}.`;
     }
     return 'Exchange completed with the book owner.';
   };
@@ -3145,18 +3384,22 @@ function MyShelfView({
                     </div>
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 flex items-center space-x-1 ${
-                        req.status === 'Completed' || req.status === 'Approved for Pickup'
+                        req.status === 'Completed' ||
+                        req.status === 'Approved for Pickup' ||
+                        req.status === 'Returned'
                           ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
                           : req.status === 'Declined'
                           ? 'bg-red-950/15 text-red-900 border-red-900/30'
                           : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
                       }`}
                     >
-                      {req.status === 'Pending' && <Clock className="w-3 h-3" />}
-                      {req.status === 'Declined' && <XCircle className="w-3 h-3" />}
-                      {(req.status === 'Approved for Pickup' || req.status === 'Completed') && (
-                        <CheckCircle2 className="w-3 h-3" />
+                      {(req.status === 'Pending' || req.status === 'Return Requested') && (
+                        <Clock className="w-3 h-3" />
                       )}
+                      {req.status === 'Declined' && <XCircle className="w-3 h-3" />}
+                      {(req.status === 'Approved for Pickup' ||
+                        req.status === 'Completed' ||
+                        req.status === 'Returned') && <CheckCircle2 className="w-3 h-3" />}
                       <span>
                         {req.status === 'Approved for Pickup'
                           ? 'Approved'
@@ -3177,6 +3420,18 @@ function MyShelfView({
                   <p className="text-xs bg-white/80 rounded-xl p-2.5 border border-[#8C6D53]/20 text-[#2C1810]">
                     {statusExplanation(req)}
                   </p>
+                  {req.status === 'Completed' &&
+                    req.exchangeType === 'Borrow' &&
+                    !req.returnedAt && (
+                      <button
+                        type="button"
+                        onClick={() => onRequestReturn(req.id, returnNotes[req.id])}
+                        className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] py-2 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 text-[#C19A6B]" />
+                        <span>Send Return Request to Owner &amp; Admin</span>
+                      </button>
+                    )}
                   {req.pickupPin && req.status === 'Approved for Pickup' && (
                     <div className="bg-[#3E2723] text-[#F5F2EC] rounded-xl p-3 flex items-center justify-between text-xs">
                       <span className="flex items-center space-x-1.5 font-bold">
@@ -3252,6 +3507,14 @@ function MyShelfView({
                       </button>
                     </div>
                   )}
+                  {req.status === 'Return Requested' && (
+                    <button
+                      onClick={() => onMarkReturned(req.id)}
+                      className="w-full bg-emerald-800 hover:bg-emerald-700 text-white py-2 rounded-xl text-xs font-bold"
+                    >
+                      Confirm Book Received Back &amp; Restore Listing
+                    </button>
+                  )}
                 </div>
               ))
             )}
@@ -3269,10 +3532,12 @@ function MyShelfView({
           ) : (
             myActivity.map((item) => {
               const isBorrower = item.requesterEmail === currentUser.email;
+              const isReturned = item.status === 'Returned' || Boolean(item.returnedAt);
+              const isReturnRequested = item.status === 'Return Requested';
               const isActiveBorrow =
                 item.status === 'Completed' &&
                 item.exchangeType === 'Borrow' &&
-                !item.returnedAt &&
+                !isReturned &&
                 isBorrower;
               const pct = readingProgress[item.bookId] ?? 25;
               return (
@@ -3288,9 +3553,17 @@ function MyShelfView({
                     />
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-3 py-0.5 bg-emerald-950/15 text-emerald-900 rounded-full text-[10px] font-bold border border-emerald-900/25">
-                          {item.returnedAt
+                        <span
+                          className={`px-3 py-0.5 rounded-full text-[10px] font-bold border ${
+                            isReturnRequested
+                              ? 'bg-amber-950/15 text-amber-950 border-amber-900/30'
+                              : 'bg-emerald-950/15 text-emerald-900 border-emerald-900/25'
+                          }`}
+                        >
+                          {isReturned
                             ? 'Returned to Owner'
+                            : isReturnRequested
+                            ? 'Return Sent to Admin & Owner'
                             : item.status === 'Approved for Pickup'
                             ? 'Ready for Meetup'
                             : item.exchangeType === 'Borrow'
@@ -3300,7 +3573,10 @@ function MyShelfView({
                         <span className="text-[11px] font-semibold opacity-75">
                           Requested: {item.createdAt}
                           {item.completedAt ? ` • Handover: ${item.completedAt}` : ''}
-                          {item.dueDate && !item.returnedAt ? ` • Target return: ${item.dueDate}` : ''}
+                          {item.dueDate && !isReturned ? ` • Target return: ${item.dueDate}` : ''}
+                          {item.returnRequestedAt && !isReturned
+                            ? ` • Return Requested: ${item.returnRequestedAt}`
+                            : ''}
                           {item.returnedAt ? ` • Returned: ${item.returnedAt}` : ''}
                         </span>
                       </div>
@@ -3315,10 +3591,15 @@ function MyShelfView({
                           Exchanged with: {item.offeredBookTitle}
                         </p>
                       )}
+                      {isReturnRequested && item.returnNote && (
+                        <p className="text-xs text-amber-950 bg-amber-950/10 rounded-xl px-3 py-1.5 border border-amber-900/25">
+                          Return update sent to Admin Portal &amp; owner: &ldquo;{item.returnNote}&rdquo;
+                        </p>
+                      )}
                       {isActiveBorrow && (
                         <>
                           <p className="text-xs opacity-80 pt-1">
-                            Coordinate the return with the book owner according to the borrowing arrangement.
+                            Coordinate the return with the book owner and send a return request so Admin Portal and the owner receive the update.
                           </p>
                           <div className="pt-1 flex items-center space-x-3">
                             <input
@@ -3338,12 +3619,31 @@ function MyShelfView({
                     </div>
                   </div>
                   {isActiveBorrow && (
+                    <div className="flex flex-col gap-2 shrink-0 w-full md:w-64">
+                      <input
+                        type="text"
+                        placeholder="Return spot/time note (optional)..."
+                        value={returnNotes[item.id] || ''}
+                        onChange={(e) =>
+                          setReturnNotes((prev) => ({ ...prev, [item.id]: e.target.value }))
+                        }
+                        className="bg-[#FAF6ED] border border-[#8C6D53]/40 rounded-xl px-3 py-2 text-xs font-medium"
+                      />
+                      <button
+                        onClick={() => onRequestReturn(item.id, returnNotes[item.id])}
+                        className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-5 py-3 rounded-2xl text-xs font-bold flex items-center justify-center space-x-1.5"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 text-[#C19A6B]" />
+                        <span>Send Return Request</span>
+                      </button>
+                    </div>
+                  )}
+                  {!isBorrower && isReturnRequested && (
                     <button
                       onClick={() => onMarkReturned(item.id)}
-                      className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-5 py-3 rounded-2xl text-xs font-bold shrink-0 flex items-center space-x-1.5"
+                      className="bg-emerald-800 hover:bg-emerald-700 text-white px-5 py-3 rounded-2xl text-xs font-bold shrink-0"
                     >
-                      <RefreshCw className="w-3.5 h-3.5 text-[#C19A6B]" />
-                      <span>Mark Returned to Owner</span>
+                      Confirm Received Back
                     </button>
                   )}
                 </div>

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   BarChart3,
+  Bell,
   BookOpen,
   CalendarClock,
   Check,
@@ -14,6 +15,7 @@ import {
   Megaphone,
   Pin,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -26,6 +28,7 @@ import {
   BookItem,
   BookStatus,
   CampusAnnouncement,
+  CampusNotification,
   DbStudentAdminRecord,
   ExchangeRequest,
   ScholarProfile,
@@ -37,7 +40,9 @@ interface AdminDashboardViewProps {
   scholars: ScholarProfile[];
   dbStudents?: DbStudentAdminRecord[];
   announcements: CampusAnnouncement[];
+  notifications?: CampusNotification[];
   bounties: BookBounty[];
+  onRefreshUpdates?: () => void;
   onUpdateBookStatus: (id: string, status: 'Approved' | 'Rejected', notes?: string) => void;
   onDeleteBook: (id: string) => void;
   onInspectOriginal: (book: BookItem) => void;
@@ -67,7 +72,9 @@ export function AdminDashboardView({
   scholars,
   dbStudents = [],
   announcements,
+  notifications = [],
   bounties,
+  onRefreshUpdates,
   onUpdateBookStatus,
   onDeleteBook,
   onInspectOriginal,
@@ -87,7 +94,13 @@ export function AdminDashboardView({
     'requests' | 'students' | 'listings' | 'borrowings' | 'exchanges' | 'analytics'
   >('requests');
   const [requestFilter, setRequestFilter] = useState<
-    'ALL' | 'Pending Borrow' | 'Pending Exchange' | 'Approved for Pickup' | 'Completed'
+    | 'ALL'
+    | 'Pending Borrow'
+    | 'Pending Exchange'
+    | 'Approved for Pickup'
+    | 'Completed'
+    | 'Return Requested'
+    | 'Returned'
   >('ALL');
   const [listingFilter, setListingFilter] = useState<'ALL' | BookStatus | 'REPORTED'>('ALL');
   const [pinInputs, setPinInputs] = useState<Record<string, string>>({});
@@ -122,14 +135,22 @@ export function AdminDashboardView({
   const pendingExchangeRequests = exchanges.filter(
     (e) => e.exchangeType === 'Book Swap' && e.status === 'Pending'
   );
+  const pendingReturnRequests = exchanges.filter((e) => e.status === 'Return Requested');
   const borrowTransactions = exchanges.filter((e) => e.exchangeType === 'Borrow');
   const activeBorrowings = borrowTransactions.filter(
-    (e) => e.status === 'Approved for Pickup' || (e.status === 'Completed' && !e.returnedAt)
+    (e) =>
+      e.status === 'Approved for Pickup' ||
+      e.status === 'Return Requested' ||
+      (e.status === 'Completed' && !e.returnedAt)
   );
   const overdueBorrowings = activeBorrowings.filter((e) => {
     const due = e.dueDate || addDaysIso(e.createdAt, 14);
     return due < todayIso;
   });
+
+  const adminLiveUpdates = notifications
+    .filter((n) => n.targetEmail === 'ADMIN')
+    .slice(0, 6);
 
   const exchangeTransactions = exchanges.filter((e) => e.exchangeType === 'Book Swap');
   const completedExchanges = exchangeTransactions.filter((e) => e.status === 'Completed');
@@ -201,16 +222,101 @@ export function AdminDashboardView({
             Supervise student book listings, approve or reject borrowing and exchange requests, monitor active handovers, and manage student access.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="px-3.5 py-2 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/35 text-xs sm:text-sm font-bold text-[#2C1810]">
             {pendingListings.length} Listings Pending Review
           </span>
+          {pendingReturnRequests.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setAdminTab('requests');
+                setRequestFilter('Return Requested');
+              }}
+              className="px-3.5 py-2 rounded-2xl bg-amber-950/15 border border-amber-900/35 text-xs sm:text-sm font-bold text-amber-950 hover:bg-amber-950/20"
+            >
+              {pendingReturnRequests.length} Return Request{pendingReturnRequests.length > 1 ? 's' : ''} Pending
+            </button>
+          )}
           {reportedListings.length > 0 && (
             <span className="px-3.5 py-2 rounded-2xl bg-red-950/15 border border-red-900/30 text-xs sm:text-sm font-bold text-red-900">
               {reportedListings.length} Reported Listings
             </span>
           )}
+          {onRefreshUpdates && (
+            <button
+              type="button"
+              onClick={onRefreshUpdates}
+              className="px-3.5 py-2 rounded-2xl bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] text-xs sm:text-sm font-bold flex items-center space-x-1.5 shadow-sm"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-[#C19A6B]" />
+              <span>Sync Updates</span>
+            </button>
+          )}
         </div>
+      </div>
+
+      {/* Live Student Borrow & Return Updates Feed */}
+      <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 sm:p-6 shadow-md space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            <Bell className="w-4 h-4 text-[#C19A6B]" />
+            <h3 className="text-base sm:text-lg font-serif font-extrabold">
+              Live Student Borrow &amp; Return Updates
+            </h3>
+          </div>
+          <span className="text-xs font-bold text-[#4A3B31]">
+            All student borrow, swap, and return requests appear here automatically
+          </span>
+        </div>
+        {adminLiveUpdates.length === 0 ? (
+          <p className="text-xs sm:text-sm text-[#4A3B31] py-2">
+            No recent student updates yet. New borrow requests, exchange proposals, and return requests will show here immediately.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {adminLiveUpdates.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => {
+                  if (item.type === 'return') {
+                    setAdminTab('requests');
+                    setRequestFilter('Return Requested');
+                  } else if (item.type === 'exchange') {
+                    setAdminTab('requests');
+                    setRequestFilter('ALL');
+                  } else if (item.type === 'approval') {
+                    setAdminTab('listings');
+                  }
+                }}
+                className="p-3.5 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/35 hover:border-[#3E2723] cursor-pointer transition-all space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                      item.type === 'return'
+                        ? 'bg-amber-950/15 text-amber-900'
+                        : item.type === 'exchange'
+                        ? 'bg-emerald-950/15 text-emerald-900'
+                        : 'bg-[#3E2723]/10 text-[#3E2723]'
+                    }`}
+                  >
+                    {item.type === 'return'
+                      ? 'Return Update'
+                      : item.type === 'exchange'
+                      ? 'Borrow / Swap'
+                      : 'Listing'}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#4A3B31]">{item.time}</span>
+                </div>
+                <div className="text-xs sm:text-sm font-bold text-[#1E1410] line-clamp-1">
+                  {item.title}
+                </div>
+                <p className="text-xs text-[#4A3B31] line-clamp-2">{item.message}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Live Platform KPIs (Computed from Real Data) */}
@@ -284,7 +390,10 @@ export function AdminDashboardView({
             id: 'requests',
             label: 'Request Management',
             icon: ClipboardList,
-            count: pendingBorrowRequests.length + pendingExchangeRequests.length,
+            count:
+              pendingBorrowRequests.length +
+              pendingExchangeRequests.length +
+              pendingReturnRequests.length,
           },
           { id: 'students', label: 'Student Management', icon: Users, count: registeredStudentsCount },
           { id: 'listings', label: 'Book Listings', icon: BookOpen, count: totalListedBooks },
@@ -332,6 +441,8 @@ export function AdminDashboardView({
                   'Pending Exchange',
                   'Approved for Pickup',
                   'Completed',
+                  'Return Requested',
+                  'Returned',
                 ] as const
               ).map((flt) => (
                 <button
@@ -373,7 +484,9 @@ export function AdminDashboardView({
                         </span>
                         <span
                           className={`text-xs font-bold px-3 py-1 rounded-full border ${
-                            req.status === 'Approved for Pickup' || req.status === 'Completed'
+                            req.status === 'Approved for Pickup' ||
+                            req.status === 'Completed' ||
+                            req.status === 'Returned'
                               ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
                               : req.status === 'Declined'
                               ? 'bg-red-950/15 text-red-900 border-red-900/30'
@@ -409,6 +522,17 @@ export function AdminDashboardView({
                       </p>
                       {req.note && (
                         <p className="text-sm italic text-[#4A3B31]">"{req.note}"</p>
+                      )}
+                      {req.returnRequestedAt && (
+                        <p className="text-xs sm:text-sm font-semibold text-amber-950 bg-amber-950/10 border border-amber-900/25 rounded-xl px-3 py-1.5 w-fit">
+                          Return Requested on {req.returnRequestedAt}
+                          {req.returnNote ? ` — "${req.returnNote}"` : ''}
+                        </p>
+                      )}
+                      {req.returnedAt && (
+                        <p className="text-xs sm:text-sm font-semibold text-emerald-900">
+                          Returned to owner on {req.returnedAt}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -455,6 +579,21 @@ export function AdminDashboardView({
                           <span>Confirm Handover</span>
                         </button>
                       </div>
+                    )}
+
+                    {(req.status === 'Return Requested' ||
+                      (req.status === 'Completed' && req.exchangeType === 'Borrow' && !req.returnedAt)) && (
+                      <button
+                        onClick={() => onMarkBorrowReturned(req.id)}
+                        className="bg-emerald-800 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md flex items-center space-x-1.5"
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                        <span>
+                          {req.status === 'Return Requested'
+                            ? 'Confirm Return & Restore Book'
+                            : 'Mark Returned'}
+                        </span>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -889,15 +1028,23 @@ export function AdminDashboardView({
                 <tbody className="divide-y divide-[#8C6D53]/20 text-sm sm:text-base">
                   {borrowTransactions.map((req) => {
                     const due = req.dueDate || addDaysIso(req.createdAt, 14);
+                    const isReturned = req.status === 'Returned' || Boolean(req.returnedAt);
                     const isActive =
-                      req.status === 'Approved for Pickup' ||
-                      (req.status === 'Completed' && !req.returnedAt);
+                      !isReturned &&
+                      (req.status === 'Approved for Pickup' ||
+                        req.status === 'Completed' ||
+                        req.status === 'Return Requested');
                     const isOverdue = isActive && due < todayIso;
                     return (
                       <tr key={req.id} className="hover:bg-[#3E2723]/5">
                         <td className="py-4 px-6">
                           <div className="font-bold">{req.bookTitle}</div>
                           <div className="text-sm text-[#4A3B31]">{req.bookAuthor}</div>
+                          {req.returnNote && (
+                            <div className="text-xs text-amber-950 font-medium mt-1">
+                              Return note: &ldquo;{req.returnNote}&rdquo;
+                            </div>
+                          )}
                         </td>
                         <td className="py-4 px-6 text-sm">
                           <div className="font-semibold">
@@ -907,6 +1054,11 @@ export function AdminDashboardView({
                         </td>
                         <td className="py-4 px-6 text-sm">
                           <div>Requested: {req.createdAt}</div>
+                          {req.returnRequestedAt && !isReturned && (
+                            <div className="font-semibold text-amber-900">
+                              Return Requested: {req.returnRequestedAt}
+                            </div>
+                          )}
                           <div className={`font-semibold ${isOverdue ? 'text-red-900' : 'text-[#4A3B31]'}`}>
                             {req.returnedAt ? `Returned: ${req.returnedAt}` : `Target Return: ${due}`}
                           </div>
@@ -914,29 +1066,34 @@ export function AdminDashboardView({
                         <td className="py-4 px-6">
                           <span
                             className={`px-3 py-1 rounded-full text-xs sm:text-sm font-bold border ${
-                              req.returnedAt
+                              isReturned
                                 ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
+                                : req.status === 'Return Requested'
+                                ? 'bg-amber-950/20 text-amber-950 border-amber-900/40'
                                 : isOverdue
                                 ? 'bg-red-950/15 text-red-900 border-red-900/30'
                                 : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
                             }`}
                           >
-                            {req.returnedAt
+                            {isReturned
                               ? 'Returned to Owner'
+                              : req.status === 'Return Requested'
+                              ? 'Return Requested'
                               : isOverdue
                               ? 'Overdue Return'
                               : req.status}
                           </span>
                         </td>
                         <td className="py-4 px-6 text-right">
-                          {req.status === 'Completed' && !req.returnedAt && (
-                            <button
-                              onClick={() => onMarkBorrowReturned(req.id)}
-                              className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-4 py-2 rounded-xl text-sm font-bold"
-                            >
-                              Mark Returned
-                            </button>
-                          )}
+                          {(req.status === 'Completed' || req.status === 'Return Requested') &&
+                            !isReturned && (
+                              <button
+                                onClick={() => onMarkBorrowReturned(req.id)}
+                                className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-4 py-2 rounded-xl text-sm font-bold"
+                              >
+                                {req.status === 'Return Requested' ? 'Confirm Return' : 'Mark Returned'}
+                              </button>
+                            )}
                         </td>
                       </tr>
                     );
