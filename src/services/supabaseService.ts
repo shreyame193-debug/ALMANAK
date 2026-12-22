@@ -208,6 +208,33 @@ export function mapDbRowToNotification(row: any): CampusNotification {
   };
 }
 
+async function fileToCompressedDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read uploaded image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(String(reader.result || ''));
+      img.onload = () => {
+        const maxWidth = 480;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result || ''));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export const supabaseService = {
   isConfigured(): boolean {
     const client = getSupabaseClient();
@@ -254,8 +281,7 @@ export const supabaseService = {
   async uploadBookCover(file: File): Promise<string> {
     const client = getSupabaseClient();
     if (!client) {
-      console.log('[ALMANAK] Supabase not connected. Creating local blob preview.');
-      return URL.createObjectURL(file);
+      return fileToCompressedDataUrl(file).catch(() => URL.createObjectURL(file));
     }
 
     try {
@@ -267,19 +293,19 @@ export const supabaseService = {
         .from('book-covers')
         .upload(filePath, file, {
           cacheControl: '3600',
-          upsert: true,
+          upsert: false,
         });
 
       if (uploadError) {
-        console.warn('Storage upload error, falling back to local preview:', uploadError.message);
-        return URL.createObjectURL(file);
+        console.warn('Storage upload error, falling back to embedded JPEG:', uploadError.message);
+        return fileToCompressedDataUrl(file).catch(() => URL.createObjectURL(file));
       }
 
       const { data } = client.storage.from('book-covers').getPublicUrl(filePath);
       return data.publicUrl;
     } catch (err) {
       console.error('Failed to upload image to Supabase storage:', err);
-      return URL.createObjectURL(file);
+      return fileToCompressedDataUrl(file).catch(() => URL.createObjectURL(file));
     }
   },
 
@@ -348,13 +374,37 @@ export const supabaseService = {
   },
 
   // 3. Save a new book submission into Supabase database (status = 'Pending Review')
-  async insertBook(book: BookItem): Promise<{ ok: boolean; duplicate?: boolean; message?: string }> {
+  async insertBook(
+    book: BookItem
+  ): Promise<{ ok: boolean; duplicate?: boolean; message?: string; book?: BookItem }> {
     const client = getSupabaseClient();
     if (!client) return { ok: false, message: 'Supabase not configured' };
 
     try {
-      const { data: authData } = await client.auth.getUser();
+      const { data: authData, error: authError } = await client.auth.getUser();
       const authUser = authData?.user;
+      if (authError || !authUser) {
+        return {
+          ok: false,
+          message:
+            'Please sign in with a verified student account before submitting a book for admin review.',
+        };
+      }
+
+      // books.user_id references public.profiles(id) ON DELETE SET NULL.
+      // Resolve the matching profile id safely so legacy accounts where
+      // profiles.id !== auth.uid() or missing profiles never hit books_user_id_fkey.
+      let resolvedProfileId: string | null = null;
+      const { data: profileRow } = await client
+        .from('profiles')
+        .select('id')
+        .or(`id.eq.${authUser.id},auth_id.eq.${authUser.id}`)
+        .limit(1)
+        .maybeSingle();
+      if (profileRow?.id) {
+        resolvedProfileId = profileRow.id;
+      }
+
       const payload: Record<string, any> = {
         id: book.id,
         title: book.title,
@@ -367,10 +417,10 @@ export const supabaseService = {
         processed_image_url: book.processedImage,
         status: 'Pending Review', // Always require admin audit!
         student_name: book.student,
-        student_email: book.studentEmail || authUser?.email || null,
-        user_id: book.ownerId || authUser?.id || null,
+        student_email: book.studentEmail || authUser.email || null,
+        user_id: resolvedProfileId,
         pickup_zone: book.pickupZone || null,
-        lending_mode: book.lendingMode || 'Semester Loan',
+        lending_mode: book.lendingMode || 'Borrow or Exchange',
         semester_tag: book.semesterTag || null,
         description: book.description,
         aspect_ratio: book.aspectRatio,
@@ -386,10 +436,14 @@ export const supabaseService = {
         external_id: book.externalId || null,
       };
 
-      const { error } = await client.from('books').insert(payload);
+      const { data: insertedRow, error } = await client
+        .from('books')
+        .insert(payload)
+        .select('*')
+        .single();
 
-      if (error) {
-        if (error.code === '23505') {
+      if (error || !insertedRow) {
+        if (error?.code === '23505') {
           return {
             ok: false,
             duplicate: true,
@@ -397,9 +451,12 @@ export const supabaseService = {
           };
         }
         console.error('Failed to insert book to Supabase:', error);
-        return { ok: false, message: error.message };
+        return {
+          ok: false,
+          message: error?.message || 'Database rejected the book listing submission.',
+        };
       }
-      return { ok: true };
+      return { ok: true, book: mapDbRowToBook(insertedRow) };
     } catch (err: any) {
       console.error('Supabase insert error:', err);
       return { ok: false, message: err?.message || 'Unknown error' };
@@ -407,12 +464,16 @@ export const supabaseService = {
   },
 
   // 4. Update book approval status in Supabase (Admin supervision action)
-  async updateBookStatus(id: string, status: 'Approved' | 'Rejected', adminNotes?: string): Promise<boolean> {
+  async updateBookStatus(
+    id: string,
+    status: 'Approved' | 'Rejected',
+    adminNotes?: string
+  ): Promise<{ ok: boolean; error?: string }> {
     const client = getSupabaseClient();
-    if (!client) return false;
+    if (!client) return { ok: false, error: 'Supabase not configured' };
 
     try {
-      const { error } = await client
+      const { data, error } = await client
         .from('books')
         .update({
           status,
@@ -420,16 +481,21 @@ export const supabaseService = {
           reviewed_at: new Date().toISOString(),
           reviewed_by: 'ALMANAK Platform Admin',
         })
-        .eq('id', id);
+        .eq('id', id)
+        .select('id')
+        .single();
 
-      if (error) {
+      if (error || !data) {
         console.error('Failed to update book status in Supabase:', error);
-        return false;
+        return {
+          ok: false,
+          error: error?.message || 'Only authorized admins can approve or reject book listings.',
+        };
       }
-      return true;
-    } catch (err) {
+      return { ok: true };
+    } catch (err: any) {
       console.error('Supabase update status error:', err);
-      return false;
+      return { ok: false, error: err?.message || 'Failed to update listing status.' };
     }
   },
 

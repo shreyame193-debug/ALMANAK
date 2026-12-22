@@ -473,6 +473,12 @@ export function App() {
     notes?: string
   ) => {
     const targetBook = books.find((b) => b.id === id);
+    const res = await supabaseService.updateBookStatus(id, status, notes);
+    if (!res.ok) {
+      showToast(res.error || 'Could not update listing status in Supabase.');
+      return;
+    }
+
     setBooks((prev) =>
       prev.map((b) =>
         b.id === id
@@ -496,14 +502,19 @@ export function App() {
         type: 'approval',
       });
     }
+    await syncBooksFromDatabase();
     showToast(`Listing marked as ${status}`);
-    supabaseService.updateBookStatus(id, status, notes).catch(() => {});
   };
 
   // Remove a book listing (Owner or Admin)
-  const handleDeleteBook = (id: string) => {
+  const handleDeleteBook = async (id: string) => {
+    const ok = await supabaseService.deleteBook(id);
+    if (!ok && supabaseService.isConfigured()) {
+      showToast('Could not remove listing from Supabase (admin privileges required).');
+      return;
+    }
     setBooks((prev) => prev.filter((b) => b.id !== id));
-    supabaseService.deleteBook(id).catch(() => {});
+    await syncBooksFromDatabase();
     showToast('Book listing removed');
   };
 
@@ -1293,8 +1304,8 @@ export function App() {
             selectedGenre={selectedGenre}
             prefillBounty={prefillBounty}
             defaultPickupZone={activeScholar?.favoriteNook || CAMPUS_PICKUP_ZONES[0]}
-            onBookSubmitted={(newBook, fulfilledBountyId) => {
-              setBooks((prev) => [newBook, ...prev]);
+            onBookSubmitted={async (newBook, fulfilledBountyId) => {
+              setBooks((prev) => [newBook, ...prev.filter((b) => b.id !== newBook.id)]);
               setScholars((prev) =>
                 prev.map((s) =>
                   s.email === currentUser.email
@@ -1317,9 +1328,10 @@ export function App() {
                 message: `${currentUser.name} listed a book for admin review.`,
                 type: 'approval',
               });
+              await syncBooksFromDatabase();
               setPrefillBounty(null);
               setCurrentView('shelf');
-              showToast('Submitted! Track your listing status in My Books.');
+              showToast('Submitted! Sent to Admin Portal for review.');
             }}
           />
         )}
@@ -4186,16 +4198,21 @@ function ShareBookView({
       aspectRatio: 'aspect-[3/4]',
     };
 
+    let savedBook = newBook;
     if (supabaseService.isConfigured()) {
       const insertRes = await supabaseService.insertBook(newBook);
-      if (insertRes.duplicate) {
+      if (!insertRes.ok) {
         setIsSubmitting(false);
-        setSubmitError(insertRes.message || 'This ISBN is already listed.');
+        setSubmitError(
+          insertRes.message ||
+            'Could not save your book listing to Supabase. Ensure you are signed in with a verified student account.'
+        );
         return;
       }
+      if (insertRes.book) savedBook = insertRes.book;
     }
     setIsSubmitting(false);
-    onBookSubmitted(newBook, prefillBounty?.id);
+    onBookSubmitted(savedBook, prefillBounty?.id);
   };
 
   return (
