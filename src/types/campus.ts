@@ -22,6 +22,16 @@ export interface BookItem {
   semesterTag?: string;
   adminNotes?: string;
   reviewedBy?: string;
+  isbn?: string;
+  isbn10?: string;
+  isbn13?: string;
+  publisher?: string;
+  publishedDate?: string;
+  pageCount?: number;
+  language?: string;
+  subjects?: string[];
+  source?: string;
+  externalId?: string;
   processingLog: {
     detected: boolean;
     backgroundRemoved: boolean;

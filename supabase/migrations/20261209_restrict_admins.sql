@@ -2,7 +2,7 @@
 -- ALMANAK: Strictly Restrict Admin Access to Approved Administrator Emails
 -- Authorized Admins ONLY:
 --   1. shreyame193@gmail.com
---   2. sourabhbayari7002@gmail.com
+--   2. sourabh.bayari7002@gmail.com
 -- ============================================================================
 
 -- 1. Remove any unauthorized rows from public.app_admins

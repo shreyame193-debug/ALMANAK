@@ -8,6 +8,11 @@ export interface SupabaseConfig {
   anonKey: string;
 }
 
+export interface BookQueryOptions {
+  genre?: string;
+  search?: string;
+}
+
 function normalizeSupabaseUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.includes('placeholder')) return '';
@@ -68,6 +73,60 @@ export function getSupabaseClient(): SupabaseClient | null {
   return activeClient;
 }
 
+function mapDbRowToBook(row: any): BookItem {
+  const rawSubjects = row.subjects ?? row.subject;
+  const subjects: string[] | undefined = Array.isArray(rawSubjects)
+    ? rawSubjects
+    : typeof rawSubjects === 'string' && rawSubjects.trim()
+    ? rawSubjects
+        .split(',')
+        .map((s: string) => s.trim())
+        .filter(Boolean)
+    : undefined;
+
+  return {
+    id: row.id,
+    title: row.title,
+    author: row.author,
+    category: row.category || row.genre,
+    genre: row.genre,
+    condition: row.condition || 'Good',
+    availability: row.availability || 'Available',
+    originalImage: row.original_image_url || row.processed_image_url,
+    processedImage: row.processed_image_url || row.original_image_url,
+    status: (row.status as 'Approved' | 'Pending Review' | 'Rejected') || 'Approved',
+    uploadDate: row.upload_date || new Date().toISOString().split('T')[0],
+    student: row.student_name || 'Campus Library Archive',
+    studentEmail: row.student_email || undefined,
+    pickupZone: row.pickup_zone || undefined,
+    lendingMode: row.lending_mode || undefined,
+    semesterTag: row.semester_tag || undefined,
+    description: row.description || '',
+    adminNotes: row.admin_notes || undefined,
+    reviewedBy: row.reviewed_by || undefined,
+    isbn: row.isbn || row.isbn13 || row.isbn10 || undefined,
+    isbn10: row.isbn10 || undefined,
+    isbn13: row.isbn13 || undefined,
+    publisher: row.publisher || undefined,
+    publishedDate: row.published_date || undefined,
+    pageCount: typeof row.page_count === 'number' ? row.page_count : undefined,
+    language: row.language || undefined,
+    subjects,
+    source: row.source || undefined,
+    externalId: row.external_id || undefined,
+    processingLog: {
+      detected: true,
+      backgroundRemoved: true,
+      perspectiveCorrected: true,
+      cropped: true,
+      enhanced: true,
+      damagePreserved: true,
+      confidence: '98.5%',
+    },
+    aspectRatio: row.aspect_ratio || 'aspect-[3/4]',
+  };
+}
+
 export const supabaseService = {
   isConfigured(): boolean {
     const client = getSupabaseClient();
@@ -103,7 +162,7 @@ export const supabaseService = {
       return {
         success: true,
         message: 'Successfully connected to Supabase PostgreSQL!',
-        bookCount: count ?? data?.length ?? 0
+        bookCount: count ?? data?.length ?? 0,
       };
     } catch (err: any) {
       return { success: false, message: `Connection failed: ${err.message || 'Unknown network error'}` };
@@ -143,50 +202,64 @@ export const supabaseService = {
     }
   },
 
-  // 2. Fetch all books from Supabase database
-  async fetchBooks(): Promise<BookItem[] | null> {
+  // 2. Fetch books from Supabase database (supports genre and multi-field search)
+  async fetchBooks(options?: BookQueryOptions): Promise<BookItem[] | null> {
     const client = getSupabaseClient();
     if (!client) return null;
 
-    try {
-      const { data, error } = await client
-        .from('books')
-        .select('*')
-        .order('created_at', { ascending: false });
+    const genre = options?.genre && options.genre !== 'All' ? options.genre : undefined;
+    const rawSearch = (options?.search || '').trim();
+    const safeSearch = rawSearch.replace(/[,%()]/g, ' ').trim();
 
-      if (error || !data) {
-        console.warn('Error fetching books from Supabase:', error?.message);
-        return null;
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      const hasSession = Boolean(sessionData?.session);
+
+      if (hasSession) {
+        let query = client
+          .from('books')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (genre) {
+          query = query.eq('genre', genre);
+        }
+
+        if (safeSearch) {
+          const pattern = `%${safeSearch}%`;
+          query = query.or(
+            [
+              `title.ilike.${pattern}`,
+              `author.ilike.${pattern}`,
+              `genre.ilike.${pattern}`,
+              `isbn.ilike.${pattern}`,
+              `isbn10.ilike.${pattern}`,
+              `isbn13.ilike.${pattern}`,
+              `subject.ilike.${pattern}`,
+              `pickup_zone.ilike.${pattern}`,
+              `semester_tag.ilike.${pattern}`,
+              `publisher.ilike.${pattern}`,
+            ].join(',')
+          );
+        }
+
+        const { data, error } = await query;
+        if (!error && Array.isArray(data)) {
+          return data.map(mapDbRowToBook);
+        }
       }
 
-      return data.map((row: any) => ({
-        id: row.id,
-        title: row.title,
-        author: row.author,
-        category: row.category,
-        genre: row.genre,
-        condition: row.condition,
-        availability: row.availability,
-        originalImage: row.original_image_url || row.processed_image_url,
-        processedImage: row.processed_image_url,
-        status: row.status as 'Approved' | 'Pending Review' | 'Rejected',
-        uploadDate: row.upload_date || new Date().toISOString().split('T')[0],
-        student: row.student_name,
-        studentEmail: row.student_email || undefined,
-        description: row.description || '',
-        adminNotes: row.admin_notes || undefined,
-        reviewedBy: row.reviewed_by || undefined,
-        processingLog: {
-          detected: true,
-          backgroundRemoved: true,
-          perspectiveCorrected: true,
-          cropped: true,
-          enhanced: true,
-          damagePreserved: true,
-          confidence: '98.5%',
-        },
-        aspectRatio: row.aspect_ratio || 'aspect-[3/4]',
-      }));
+      // Public/Demo safe RPC (excludes student_email PII)
+      const { data: rpcData, error: rpcError } = await client.rpc('get_public_approved_books', {
+        p_genre: genre ?? null,
+        p_search: safeSearch || null,
+      });
+
+      if (!rpcError && Array.isArray(rpcData)) {
+        return rpcData.map(mapDbRowToBook);
+      }
+
+      return null;
     } catch (e) {
       console.warn('Network issue fetching from Supabase:', e);
       return null;
@@ -194,12 +267,12 @@ export const supabaseService = {
   },
 
   // 3. Save a new book submission into Supabase database (status = 'Pending Review')
-  async insertBook(book: BookItem): Promise<boolean> {
+  async insertBook(book: BookItem): Promise<{ ok: boolean; duplicate?: boolean; message?: string }> {
     const client = getSupabaseClient();
-    if (!client) return false;
+    if (!client) return { ok: false, message: 'Supabase not configured' };
 
     try {
-      const { error } = await client.from('books').insert({
+      const payload: Record<string, any> = {
         id: book.id,
         title: book.title,
         author: book.author,
@@ -212,18 +285,40 @@ export const supabaseService = {
         status: 'Pending Review', // Always require admin audit!
         student_name: book.student,
         student_email: book.studentEmail || null,
+        pickup_zone: book.pickupZone || null,
+        lending_mode: book.lendingMode || 'Semester Loan',
+        semester_tag: book.semesterTag || null,
         description: book.description,
         aspect_ratio: book.aspectRatio,
-      });
+        isbn: book.isbn || book.isbn13 || book.isbn10 || null,
+        isbn10: book.isbn10 || null,
+        isbn13: book.isbn13 || null,
+        publisher: book.publisher || null,
+        published_date: book.publishedDate || null,
+        page_count: book.pageCount || null,
+        language: book.language || null,
+        subject: book.subjects?.length ? book.subjects.join(', ') : null,
+        source: book.source || 'Student Upload',
+        external_id: book.externalId || null,
+      };
+
+      const { error } = await client.from('books').insert(payload);
 
       if (error) {
+        if (error.code === '23505') {
+          return {
+            ok: false,
+            duplicate: true,
+            message: 'A volume with this ISBN already exists in the ALMANAK catalogue.',
+          };
+        }
         console.error('Failed to insert book to Supabase:', error);
-        return false;
+        return { ok: false, message: error.message };
       }
-      return true;
-    } catch (err) {
+      return { ok: true };
+    } catch (err: any) {
       console.error('Supabase insert error:', err);
-      return false;
+      return { ok: false, message: err?.message || 'Unknown error' };
     }
   },
 
