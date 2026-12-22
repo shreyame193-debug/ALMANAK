@@ -36,7 +36,7 @@ interface BookDetailModalProps {
     exchangeType: 'Borrow' | 'Book Swap';
     offeredBookTitle?: string;
     note: string;
-  }) => void;
+  }) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function BookDetailModal({
@@ -52,15 +52,24 @@ export function BookDetailModal({
 }: BookDetailModalProps) {
   const isWishlisted = wishlist.includes(book.id);
   const isOwner =
-    book.studentEmail === currentUser.email || book.student === currentUser.name;
-  const existingRequest = exchanges.find(
+    (book.studentEmail && book.studentEmail.toLowerCase() === currentUser.email.toLowerCase()) ||
+    book.student === currentUser.name;
+  const activeRequest = exchanges.find(
     (ex) =>
       ex.bookId === book.id &&
-      ex.requesterEmail === currentUser.email &&
+      ex.requesterEmail.toLowerCase() === currentUser.email.toLowerCase() &&
       ex.status !== 'Declined' &&
       ex.status !== 'Returned' &&
       !ex.returnedAt
   );
+  const latestRejectedRequest = !activeRequest
+    ? exchanges.find(
+        (ex) =>
+          ex.bookId === book.id &&
+          ex.requesterEmail.toLowerCase() === currentUser.email.toLowerCase() &&
+          ex.status === 'Declined'
+      )
+    : undefined;
 
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [pickupZone, setPickupZone] = useState(
@@ -70,6 +79,8 @@ export function BookDetailModal({
   const [exchangeType, setExchangeType] = useState<'Borrow' | 'Book Swap'>('Borrow');
   const [offeredBookTitle, setOfferedBookTitle] = useState('');
   const [note, setNote] = useState('');
+  const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
 
   const borrowAllowed =
     book.borrowAvailable ??
@@ -83,12 +94,15 @@ export function BookDetailModal({
 
   const openRequestAs = (type: 'Borrow' | 'Book Swap') => {
     setExchangeType(type);
+    setRequestError(null);
     setShowRequestForm(true);
   };
 
-  const handleRequestSubmit = (e: React.FormEvent) => {
+  const handleRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmitRequest({
+    setIsSubmittingRequest(true);
+    setRequestError(null);
+    const result = await onSubmitRequest({
       book,
       pickupZone,
       preferredSlot,
@@ -103,6 +117,17 @@ export function BookDetailModal({
             }.`
           : `Hi! I'd like to borrow "${book.title}" and coordinate return with you.`),
     });
+    setIsSubmittingRequest(false);
+
+    if (!result.ok) {
+      setRequestError(
+        result.error || 'Unable to save request in Supabase. Please check your connection and account status.'
+      );
+      return;
+    }
+
+    setNote('');
+    setOfferedBookTitle('');
     setShowRequestForm(false);
   };
 
@@ -263,10 +288,22 @@ export function BookDetailModal({
                     <div className="flex-1 bg-[#EFE8DC] text-[#2C1810] font-bold py-3.5 px-4 rounded-2xl text-sm text-center border border-[#8C6D53]/40">
                       This is your listed book ({book.status})
                     </div>
-                  ) : existingRequest ? (
-                    <div className="flex-1 bg-emerald-950/15 text-emerald-900 font-bold py-3.5 px-4 rounded-2xl text-sm text-center border border-emerald-900/30">
-                      Request Status: {existingRequest.status}
-                      {existingRequest.pickupPin ? ` • Handover PIN #${existingRequest.pickupPin}` : ''}
+                  ) : activeRequest ? (
+                    <div
+                      className={`flex-1 font-bold py-3.5 px-4 rounded-2xl text-sm text-center border ${
+                        activeRequest.status === 'Approved for Pickup' ||
+                        activeRequest.status === 'Completed'
+                          ? 'bg-emerald-950/15 text-emerald-900 border-emerald-900/30'
+                          : 'bg-amber-950/15 text-amber-950 border-amber-900/30'
+                      }`}
+                    >
+                      Request Status:{' '}
+                      {activeRequest.status === 'Approved for Pickup'
+                        ? 'Approved'
+                        : activeRequest.status}
+                      {activeRequest.pickupPin
+                        ? ` • Handover PIN #${activeRequest.pickupPin}`
+                        : ''}
                     </div>
                   ) : book.availability !== 'Available' ? (
                     <button
@@ -310,9 +347,14 @@ export function BookDetailModal({
                     />
                   </button>
                 </div>
-                {!isOwner && !existingRequest && book.availability === 'Available' && (
+                {latestRejectedRequest && !activeRequest && (
+                  <p className="text-xs text-red-900 font-semibold bg-red-950/10 border border-red-900/25 rounded-xl px-3 py-2">
+                    Your earlier request ({latestRejectedRequest.id}) was rejected. You may submit a new request if the book is available.
+                  </p>
+                )}
+                {!isOwner && !activeRequest && book.availability === 'Available' && (
                   <p className="text-xs text-[#4A3B31] font-medium">
-                    Submit a borrowing or exchange request to notify the book owner and the Admin Portal. Track status and submit return updates in <strong>My Books &amp; Requests</strong>.
+                    Submit a borrowing or exchange request to send it directly to the Admin Portal and the book owner. Track status updates in <strong>My Books &amp; Requests</strong>.
                   </p>
                 )}
               </div>
@@ -416,13 +458,22 @@ export function BookDetailModal({
                   />
                 </div>
 
+                {requestError && (
+                  <div className="p-3 rounded-xl bg-red-950/15 border border-red-900/30 text-xs sm:text-sm font-bold text-red-900">
+                    {requestError}
+                  </div>
+                )}
+
                 <button
                   type="submit"
-                  className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] py-3 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center space-x-2"
+                  disabled={isSubmittingRequest}
+                  className="w-full bg-[#3E2723] hover:bg-[#2C1E1B] disabled:opacity-60 text-[#F5F2EC] py-3 rounded-xl text-sm font-bold uppercase tracking-wider flex items-center justify-center space-x-2 min-h-[44px]"
                 >
                   <Send className="w-4 h-4 text-[#C19A6B]" />
                   <span>
-                    {exchangeType === 'Borrow'
+                    {isSubmittingRequest
+                      ? 'Saving Request...'
+                      : exchangeType === 'Borrow'
                       ? 'Send Borrowing Request'
                       : 'Send Exchange Proposal'}
                   </span>

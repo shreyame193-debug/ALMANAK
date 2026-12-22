@@ -20,6 +20,7 @@ import {
   Trash2,
   UserCheck,
   Users,
+  X,
   XCircle,
 } from 'lucide-react';
 import { CAMPUS_PICKUP_ZONES } from '@/data/campusSeed';
@@ -104,6 +105,7 @@ export function AdminDashboardView({
   >('ALL');
   const [listingFilter, setListingFilter] = useState<'ALL' | BookStatus | 'REPORTED'>('ALL');
   const [pinInputs, setPinInputs] = useState<Record<string, string>>({});
+  const [selectedRequest, setSelectedRequest] = useState<ExchangeRequest | null>(null);
 
   // Campus Update / Announcement State
   const [annTitle, setAnnTitle] = useState('');
@@ -148,9 +150,125 @@ export function AdminDashboardView({
     return due < todayIso;
   });
 
-  const adminLiveUpdates = notifications
-    .filter((n) => n.targetEmail === 'ADMIN')
-    .slice(0, 6);
+  // Genuine Live Activity Feed derived directly from actual database records (no hardcoded demo items)
+  interface RealActivityItem {
+    id: string;
+    kind: 'borrow' | 'exchange' | 'return' | 'listing' | 'decision';
+    badge: string;
+    title: string;
+    message: string;
+    timestampLabel: string;
+    sortDate: string;
+    targetTab: 'requests' | 'listings';
+    targetFilter?: typeof requestFilter;
+  }
+
+  const realActivityFeed: RealActivityItem[] = [
+    ...exchanges.map((req): RealActivityItem => {
+      const sortDate = req.updatedAt || req.returnedAt || req.completedAt || req.createdAt || '';
+      if (req.status === 'Pending') {
+        return {
+          id: `act-${req.id}`,
+          kind: req.exchangeType === 'Borrow' ? 'borrow' : 'exchange',
+          badge: req.exchangeType === 'Borrow' ? 'New Borrow Request' : 'New Exchange Request',
+          title: `${req.bookTitle} (${req.id})`,
+          message: `${req.requesterName} requested to ${
+            req.exchangeType === 'Borrow' ? 'borrow' : 'exchange for'
+          } from ${req.ownerName}.`,
+          timestampLabel: req.createdAt,
+          sortDate,
+          targetTab: 'requests',
+          targetFilter: req.exchangeType === 'Borrow' ? 'Pending Borrow' : 'Pending Exchange',
+        };
+      }
+      if (req.status === 'Approved for Pickup') {
+        return {
+          id: `act-${req.id}`,
+          kind: 'decision',
+          badge: 'Approved',
+          title: `${req.bookTitle} (${req.id})`,
+          message: `Approved for ${req.requesterName} • Owner: ${req.ownerName}${
+            req.pickupPin ? ` • PIN #${req.pickupPin}` : ''
+          }`,
+          timestampLabel: req.createdAt,
+          sortDate,
+          targetTab: 'requests',
+          targetFilter: 'Approved for Pickup',
+        };
+      }
+      if (req.status === 'Declined') {
+        return {
+          id: `act-${req.id}`,
+          kind: 'decision',
+          badge: 'Rejected',
+          title: `${req.bookTitle} (${req.id})`,
+          message: `Request by ${req.requesterName} (Owner: ${req.ownerName}) was rejected.`,
+          timestampLabel: req.createdAt,
+          sortDate,
+          targetTab: 'requests',
+          targetFilter: 'ALL',
+        };
+      }
+      if (req.status === 'Return Requested') {
+        return {
+          id: `act-${req.id}`,
+          kind: 'return',
+          badge: 'Return Requested',
+          title: `${req.bookTitle} (${req.id})`,
+          message: `${req.requesterName} requested return to ${req.ownerName}.`,
+          timestampLabel: req.returnRequestedAt || req.createdAt,
+          sortDate,
+          targetTab: 'requests',
+          targetFilter: 'Return Requested',
+        };
+      }
+      if (req.status === 'Returned' || req.returnedAt) {
+        return {
+          id: `act-${req.id}`,
+          kind: 'return',
+          badge: 'Returned',
+          title: `${req.bookTitle} (${req.id})`,
+          message: `${req.requesterName} returned this book to ${req.ownerName}.`,
+          timestampLabel: req.returnedAt || req.createdAt,
+          sortDate,
+          targetTab: 'requests',
+          targetFilter: 'Returned',
+        };
+      }
+      return {
+        id: `act-${req.id}`,
+        kind: 'decision',
+        badge: 'Completed Handover',
+        title: `${req.bookTitle} (${req.id})`,
+        message: `${req.requesterName} completed ${req.exchangeType.toLowerCase()} with ${req.ownerName}.`,
+        timestampLabel: req.completedAt || req.createdAt,
+        sortDate,
+        targetTab: 'requests',
+        targetFilter: 'Completed',
+      };
+    }),
+    ...books
+      .filter((b) => b.status === 'Pending Review' || Boolean(b.ownerId || b.studentEmail))
+      .map((book): RealActivityItem => ({
+        id: `act-bk-${book.id}`,
+        kind: 'listing',
+        badge:
+          book.status === 'Pending Review'
+            ? 'New Student Listing'
+            : book.status === 'Approved'
+            ? 'Listing Approved'
+            : 'Listing Rejected',
+        title: book.title,
+        message: `Listed by ${book.student} • ${book.genre} (${book.status})`,
+        timestampLabel: book.uploadDate,
+        sortDate: book.uploadDate,
+        targetTab: 'listings',
+      })),
+  ]
+    .sort((a, b) => b.sortDate.localeCompare(a.sortDate))
+    .slice(0, 9);
+
+  void notifications;
 
   const exchangeTransactions = exchanges.filter((e) => e.exchangeType === 'Book Swap');
   const completedExchanges = exchangeTransactions.filter((e) => e.status === 'Completed');
@@ -256,8 +374,8 @@ export function AdminDashboardView({
         </div>
       </div>
 
-      {/* Live Student Borrow & Return Updates Feed */}
-      <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-5 sm:p-6 shadow-md space-y-3">
+      {/* Live Student Borrow & Return Updates Feed (100% Real DB Records) */}
+      <div className="bg-white border-2 border-[#8C6D53]/40 rounded-3xl p-4 sm:p-6 shadow-md space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
             <Bell className="w-4 h-4 text-[#C19A6B]" />
@@ -266,48 +384,39 @@ export function AdminDashboardView({
             </h3>
           </div>
           <span className="text-xs font-bold text-[#4A3B31]">
-            All student borrow, swap, and return requests appear here automatically
+            Live activity generated directly from Supabase request &amp; listing records
           </span>
         </div>
-        {adminLiveUpdates.length === 0 ? (
+        {realActivityFeed.length === 0 ? (
           <p className="text-xs sm:text-sm text-[#4A3B31] py-2">
-            No recent student updates yet. New borrow requests, exchange proposals, and return requests will show here immediately.
+            No database request or listing activity recorded yet. When students submit borrow, exchange, return, or listing requests, they will appear here automatically.
           </p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {adminLiveUpdates.map((item) => (
+            {realActivityFeed.map((item) => (
               <div
                 key={item.id}
                 onClick={() => {
-                  if (item.type === 'return') {
-                    setAdminTab('requests');
-                    setRequestFilter('Return Requested');
-                  } else if (item.type === 'exchange') {
-                    setAdminTab('requests');
-                    setRequestFilter('ALL');
-                  } else if (item.type === 'approval') {
-                    setAdminTab('listings');
-                  }
+                  setAdminTab(item.targetTab);
+                  if (item.targetFilter) setRequestFilter(item.targetFilter);
                 }}
-                className="p-3.5 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/35 hover:border-[#3E2723] cursor-pointer transition-all space-y-1"
+                className="p-3.5 rounded-2xl bg-[#FAF6ED] border border-[#8C6D53]/35 hover:border-[#3E2723] cursor-pointer transition-all space-y-1 min-w-0"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                      item.type === 'return'
+                      item.kind === 'return'
                         ? 'bg-amber-950/15 text-amber-900'
-                        : item.type === 'exchange'
+                        : item.kind === 'borrow' || item.kind === 'exchange'
                         ? 'bg-emerald-950/15 text-emerald-900'
                         : 'bg-[#3E2723]/10 text-[#3E2723]'
                     }`}
                   >
-                    {item.type === 'return'
-                      ? 'Return Update'
-                      : item.type === 'exchange'
-                      ? 'Borrow / Swap'
-                      : 'Listing'}
+                    {item.badge}
                   </span>
-                  <span className="text-[11px] font-semibold text-[#4A3B31]">{item.time}</span>
+                  <span className="text-[11px] font-semibold text-[#4A3B31] shrink-0">
+                    {item.timestampLabel}
+                  </span>
                 </div>
                 <div className="text-xs sm:text-sm font-bold text-[#1E1410] line-clamp-1">
                   {item.title}
@@ -493,20 +602,26 @@ export function AdminDashboardView({
                               : 'bg-amber-950/15 text-amber-900 border-amber-900/30'
                           }`}
                         >
-                          {req.status}
+                          {req.status === 'Approved for Pickup'
+                            ? 'Approved'
+                            : req.status === 'Declined'
+                            ? 'Rejected'
+                            : req.status}
                         </span>
                         <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#3E2723]/10 text-[#2C1810]">
-                          {req.exchangeType === 'Borrow' ? 'Borrow Request' : 'Book Exchange'}
+                          {req.exchangeType === 'Borrow' ? 'Borrow' : 'Exchange'}
                         </span>
                       </div>
-                      <h4 className="font-bold text-lg text-[#1E1410]">
+                      <h4 className="font-bold text-lg text-[#1E1410] break-words">
                         {req.bookTitle}{' '}
                         <span className="text-sm font-medium text-[#4A3B31]">
                           by {req.bookAuthor}
                         </span>
                       </h4>
-                      <p className="text-sm font-medium text-[#221814]">
-                        Requester: <span className="font-bold">{req.requesterName}</span> → Book Owner:{' '}
+                      <p className="text-sm font-medium text-[#221814] break-words">
+                        Requester: <span className="font-bold">{req.requesterName}</span>
+                        {req.requesterDepartment ? ` (${req.requesterDepartment})` : ''}
+                        {req.requesterStudentId ? ` • ${req.requesterStudentId}` : ''} → Book Owner:{' '}
                         <span className="font-bold">{req.ownerName}</span>
                       </p>
                       {req.offeredBookTitle && (
@@ -538,20 +653,28 @@ export function AdminDashboardView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRequest(req)}
+                      className="px-3.5 py-2.5 rounded-xl bg-white border border-[#8C6D53]/40 text-[#2C1810] text-sm font-bold hover:bg-[#EFE8DC] flex items-center space-x-1.5 min-h-[42px]"
+                    >
+                      <Eye className="w-4 h-4 text-[#8C6D53]" />
+                      <span>View Details</span>
+                    </button>
                     {req.status === 'Pending' && (
                       <>
                         <button
                           onClick={() => onDeclineRequest(req.id)}
-                          className="px-4 py-2.5 rounded-xl border border-red-900/35 text-red-900 text-sm font-bold hover:bg-red-950/10"
+                          className="px-4 py-2.5 rounded-xl border border-red-900/35 text-red-900 text-sm font-bold hover:bg-red-950/10 min-h-[42px]"
                         >
-                          Reject Request
+                          Reject
                         </button>
                         <button
                           onClick={() => onApprovePickup(req.id)}
-                          className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-4 py-2.5 rounded-xl text-sm font-bold shadow-md flex items-center space-x-1.5"
+                          className="bg-[#3E2723] hover:bg-[#2C1E1B] text-[#F5F2EC] px-4 py-2.5 rounded-xl text-sm font-bold shadow-md flex items-center space-x-1.5 min-h-[42px]"
                         >
                           <KeyRound className="w-4 h-4 text-[#C19A6B]" />
-                          <span>Approve &amp; Issue PIN</span>
+                          <span>Approve</span>
                         </button>
                       </>
                     )}
@@ -1684,6 +1807,127 @@ export function AdminDashboardView({
                   ))}
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Request Details Modal */}
+      {selectedRequest && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4 font-sans">
+          <div className="bg-white border-2 border-[#8C6D53]/60 rounded-3xl sm:rounded-[2.5rem] max-w-2xl w-full p-5 sm:p-8 space-y-5 shadow-2xl relative text-[#1E1410] max-h-[92dvh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setSelectedRequest(null)}
+              className="absolute top-4 right-4 p-2.5 rounded-full bg-[#3E2723]/10 hover:bg-[#3E2723]/20 min-w-[40px] min-h-[40px] flex items-center justify-center"
+              aria-label="Close request details"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="space-y-1 pr-12">
+              <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#3E2723]">
+                Request {selectedRequest.id} • {selectedRequest.exchangeType === 'Borrow' ? 'Borrowing' : 'Book Exchange'}
+              </span>
+              <h3 className="text-2xl font-serif font-extrabold">{selectedRequest.bookTitle}</h3>
+              <p className="text-sm text-[#4A3B31]">by {selectedRequest.bookAuthor}</p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-4 items-start bg-[#FAF6ED] border border-[#8C6D53]/35 rounded-2xl p-4">
+              <img
+                src={selectedRequest.bookImage}
+                alt={selectedRequest.bookTitle}
+                className="w-24 h-32 object-cover rounded-xl border border-[#8C6D53]/40 shrink-0"
+              />
+              <div className="space-y-1.5 text-sm flex-1 min-w-0">
+                <div>
+                  <span className="text-[#4A3B31]">Current Status: </span>
+                  <strong>
+                    {selectedRequest.status === 'Approved for Pickup'
+                      ? 'Approved'
+                      : selectedRequest.status === 'Declined'
+                      ? 'Rejected'
+                      : selectedRequest.status}
+                  </strong>
+                  {selectedRequest.pickupPin ? ` (PIN #${selectedRequest.pickupPin})` : ''}
+                </div>
+                <div>
+                  <span className="text-[#4A3B31]">Requesting Student: </span>
+                  <strong>{selectedRequest.requesterName}</strong>
+                </div>
+                <div className="text-xs text-[#4A3B31]">
+                  Email: {selectedRequest.requesterEmail}
+                  {selectedRequest.requesterDepartment ? ` • Dept: ${selectedRequest.requesterDepartment}` : ''}
+                  {selectedRequest.requesterStudentId ? ` • ID: ${selectedRequest.requesterStudentId}` : ''}
+                </div>
+                <div>
+                  <span className="text-[#4A3B31]">Book Owner: </span>
+                  <strong>{selectedRequest.ownerName}</strong> ({selectedRequest.ownerEmail})
+                </div>
+                <div>
+                  <span className="text-[#4A3B31]">Meetup: </span>
+                  <span>
+                    {selectedRequest.pickupZone} • {selectedRequest.preferredSlot}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#4A3B31]">Submitted On: </span>
+                  <span>{selectedRequest.createdAt}</span>
+                </div>
+                {selectedRequest.offeredBookTitle && (
+                  <div>
+                    <span className="text-[#4A3B31]">Offered Book: </span>
+                    <strong>{selectedRequest.offeredBookTitle}</strong>
+                  </div>
+                )}
+                {selectedRequest.note && (
+                  <p className="text-xs italic text-[#4A3B31] pt-1">
+                    Note: &ldquo;{selectedRequest.note}&rdquo;
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2 border-t border-[#8C6D53]/30">
+              {selectedRequest.status === 'Pending' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDeclineRequest(selectedRequest.id);
+                      setSelectedRequest(null);
+                    }}
+                    className="px-5 py-3 rounded-xl border-2 border-red-900/40 text-red-900 text-sm font-bold min-h-[44px]"
+                  >
+                    Reject Request
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onApprovePickup(selectedRequest.id);
+                      setSelectedRequest(null);
+                    }}
+                    className="px-5 py-3 rounded-xl bg-[#3E2723] text-[#F5F2EC] text-sm font-bold min-h-[44px]"
+                  >
+                    Approve &amp; Issue PIN
+                  </button>
+                </>
+              )}
+              {(selectedRequest.status === 'Return Requested' ||
+                (selectedRequest.status === 'Completed' &&
+                  selectedRequest.exchangeType === 'Borrow' &&
+                  !selectedRequest.returnedAt)) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onMarkBorrowReturned(selectedRequest.id);
+                    setSelectedRequest(null);
+                  }}
+                  className="px-5 py-3 rounded-xl bg-emerald-800 text-white text-sm font-bold min-h-[44px]"
+                >
+                  Confirm Return &amp; Restore Book
+                </button>
+              )}
             </div>
           </div>
         </div>
