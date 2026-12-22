@@ -281,51 +281,6 @@ export const authService = {
     }
   },
 
-  async activateAdminAccount(rawEmail: string, password: string): Promise<AuthActionResult> {
-    const client = getSupabaseClient();
-    if (!client) {
-      return { ok: false, message: 'Authentication service is not configured.' };
-    }
-
-    const email = normalizeEmail(rawEmail);
-    if (!isAllowedAdminEmail(email)) {
-      return { ok: false, message: GENERIC_ADMIN_ERROR };
-    }
-
-    const strengthError = validatePasswordStrength(password);
-    if (strengthError) {
-      return { ok: false, message: strengthError };
-    }
-
-    try {
-      const { data, error } = await client.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: window.location.origin },
-      });
-
-      if (error) {
-        return { ok: false, message: GENERIC_ADMIN_ERROR };
-      }
-
-      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        return { ok: false, message: 'Admin account already exists. Please sign in or reset password.' };
-      }
-
-      if (data.session && !data.user?.email_confirmed_at) {
-        await client.auth.signOut();
-      }
-
-      return {
-        ok: true,
-        needsEmailVerification: true,
-        message: 'Verification email sent to your authorized admin inbox. Verify it before signing in.',
-      };
-    } catch {
-      return { ok: false, message: GENERIC_ADMIN_ERROR };
-    }
-  },
-
   async resolveAuthenticatedSession(): Promise<UserSession | null> {
     const client = getSupabaseClient();
     if (!client) return null;

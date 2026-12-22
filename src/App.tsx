@@ -1585,21 +1585,19 @@ function AdminLoginView({
   onLoginSuccess: (user: UserSession) => void;
   onBack: () => void;
 }) {
-  const [mode, setMode] = useState<'login' | 'activate' | 'forgot'>('login');
+  const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
 
-  const switchMode = (next: 'login' | 'activate' | 'forgot') => {
+  const switchMode = (next: 'login' | 'forgot') => {
     setMode(next);
     setError('');
     setInfoMsg('');
     setPassword('');
-    setConfirmPassword('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1613,24 +1611,6 @@ function AdminLoginView({
       setLoading(false);
       if (res.ok && res.data) {
         onLoginSuccess(res.data);
-      } else {
-        setError(res.message || 'Access denied.');
-      }
-      return;
-    }
-
-    if (mode === 'activate') {
-      if (password !== confirmPassword) {
-        setError('Passwords do not match.');
-        return;
-      }
-      setLoading(true);
-      const res = await authService.activateAdminAccount(email, password);
-      setLoading(false);
-      if (res.ok) {
-        setInfoMsg(res.message || 'Verification email sent.');
-        setPassword('');
-        setConfirmPassword('');
       } else {
         setError(res.message || 'Access denied.');
       }
@@ -1660,37 +1640,12 @@ function AdminLoginView({
             <Shield className="w-6 h-6" />
           </div>
           <h2 className="text-3xl font-serif font-extrabold">
-            {mode === 'login' && 'Admin Archive Login'}
-            {mode === 'activate' && 'Activate Admin Access'}
-            {mode === 'forgot' && 'Admin Password Reset'}
+            {mode === 'login' ? 'Admin Archive Login' : 'Admin Password Reset'}
           </h2>
           <p className="text-sm text-[#4A3B31] font-medium">
             Restricted strictly to authorized campus administrators.
           </p>
         </div>
-
-        {(mode === 'login' || mode === 'activate') && (
-          <div className="grid grid-cols-2 gap-1.5 bg-white/60 p-1 rounded-2xl border border-[#8C6D53]/30">
-            <button
-              type="button"
-              onClick={() => switchMode('login')}
-              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
-                mode === 'login' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'text-[#2C1810]'
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode('activate')}
-              className={`py-2.5 rounded-xl text-sm font-bold transition-all ${
-                mode === 'activate' ? 'bg-[#3E2723] text-[#F5F2EC]' : 'text-[#2C1810]'
-              }`}
-            >
-              First-Time Setup
-            </button>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
@@ -1721,7 +1676,7 @@ function AdminLoginView({
             </div>
           </div>
 
-          {mode !== 'forgot' && (
+          {mode === 'login' && (
             <div>
               <label className="block text-xs font-bold uppercase mb-1.5 tracking-wider text-[#2C1810]">
                 Password
@@ -1748,25 +1703,6 @@ function AdminLoginView({
             </div>
           )}
 
-          {mode === 'activate' && (
-            <div>
-              <label className="block text-xs font-bold uppercase mb-1.5 tracking-wider text-[#2C1810]">
-                Confirm Password
-              </label>
-              <div className="relative">
-                <Key className="absolute left-4 top-3.5 w-4 h-4 opacity-60" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  placeholder="••••••••"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full bg-white border-2 border-[#8C6D53]/40 rounded-xl pl-11 pr-4 py-3 text-base font-medium focus:ring-2 focus:ring-[#3E2723] focus:outline-none"
-                />
-              </div>
-            </div>
-          )}
-
           {mode === 'login' && (
             <div className="flex justify-end">
               <button
@@ -1786,9 +1722,13 @@ function AdminLoginView({
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin text-[#C19A6B]" />}
             <span>
-              {mode === 'login' && (loading ? 'Authenticating...' : 'Enter Admin Portal')}
-              {mode === 'activate' && (loading ? 'Activating...' : 'Send Admin Verification')}
-              {mode === 'forgot' && (loading ? 'Sending...' : 'Send Reset Link')}
+              {mode === 'login'
+                ? loading
+                  ? 'Authenticating...'
+                  : 'Enter Admin Portal'
+                : loading
+                ? 'Sending...'
+                : 'Send Reset Link'}
             </span>
           </button>
 
