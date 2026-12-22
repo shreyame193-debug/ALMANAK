@@ -1565,6 +1565,37 @@ function StudentLoginView({
           )}
         </form>
 
+        {mode === 'login' && (
+          <div className="space-y-3 pt-1">
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-[#8C6D53]/30" />
+              <span className="text-xs font-bold uppercase tracking-wider text-[#4A3B31]">or</span>
+              <div className="h-px flex-1 bg-[#8C6D53]/30" />
+            </div>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() =>
+                onLoginSuccess({
+                  name: "Alex Chen (CS '27)",
+                  email: 'alex.chen@campus.edu',
+                  role: 'student',
+                  studentId: '1KS23CS014',
+                  department: 'Computer Science & Engineering',
+                  year: '3rd Year',
+                  semester: '6',
+                  arrears: '0',
+                  verified: true,
+                })
+              }
+              className="w-full bg-white hover:bg-[#FAF6ED] disabled:opacity-60 text-[#2C1810] font-bold py-3.5 rounded-2xl shadow-sm transition-all text-sm tracking-wider uppercase border-2 border-[#8C6D53]/50 flex items-center justify-center space-x-2"
+            >
+              <Sparkles className="w-4 h-4 text-[#8C6D53]" />
+              <span>Demo Login (Instant Access)</span>
+            </button>
+          </div>
+        )}
+
         {mode === 'register' && (
           <div className="p-3.5 rounded-2xl bg-white/70 border border-[#8C6D53]/35 text-xs sm:text-sm leading-relaxed text-[#2C1810] font-medium">
             Your name, USN, and academic details are populated automatically from the college student registry after you verify your email.
